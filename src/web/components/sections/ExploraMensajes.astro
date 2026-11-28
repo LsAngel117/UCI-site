@@ -39,11 +39,11 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 });
 ---
 
-<Section id="sermones" surface="light" spacing="lg" class="mensajes">
+<Section id="sermones" surface="light" spacing="sm" class="mensajes">
   <Container>
     <header class="mensajes__header">
       <div class="mensajes__intro">
-        <SectionLabel accent="blue">{section.label}</SectionLabel>
+        <SectionLabel accent="gold-ink">{section.label}</SectionLabel>
 
         <div class="mensajes__title-row">
           <h2 class="mensajes__heading font-display">{section.heading}</h2>
@@ -121,9 +121,11 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
                 </span>
               </div>
               <div class="mensaje__body">
-                <h3 class="mensaje__title font-display">{sermon.title}</h3>
-                <p class="mensaje__scripture">{sermon.scripture}</p>
-                <p class="mensaje__date">{dateFormatter.format(new Date(sermon.date))}</p>
+                <h3 class="mensaje__title">{sermon.title}</h3>
+                <div class="mensaje__meta">
+                  <p class="mensaje__scripture">{sermon.scripture}</p>
+                  <p class="mensaje__date">{dateFormatter.format(new Date(sermon.date))}</p>
+                </div>
               </div>
             </a>
           </li>
@@ -161,11 +163,19 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     padding-bottom: var(--space-8);
   }
 
+  .mensajes__header-cta :global(.btn--text-navy) {
+    color: var(--color-navy-ink);
+  }
+
+  .mensajes__header-cta :global(.btn--text-navy:hover) {
+    color: var(--color-gold-ink);
+  }
+
   .mensajes__heading {
-    max-width: 32ch;
-    font-size: var(--font-size-heading-2);
+    max-width: 34ch;
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
     font-weight: var(--font-weight-medium);
-    color: var(--color-navy);
+    color: var(--color-navy-ink);
     text-transform: uppercase;
     letter-spacing: 0.005em;
   }
@@ -181,7 +191,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     padding: var(--space-8) var(--space-16);
     border: 1px solid var(--border-on-light);
     border-radius: var(--radius-pill);
-    color: var(--color-navy);
+    color: var(--color-navy-ink);
     font-size: var(--font-size-body-small);
     font-weight: var(--font-weight-medium);
   }
@@ -202,8 +212,8 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     padding-block: var(--space-40);
     border-top: 1px solid var(--border-on-light);
     border-bottom: 1px solid var(--border-on-light);
-    color: var(--color-navy);
-    opacity: 0.7;
+    color: var(--color-navy-ink);
+    opacity: 0.9;
     font-size: var(--font-size-body-large);
   }
 
@@ -218,7 +228,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     position: relative;
     overflow: hidden;
     border-radius: var(--radius-md);
-    background-color: var(--color-navy);
+    background-color: var(--color-navy-ink);
   }
 
   .mensaje__image {
@@ -234,7 +244,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 
   .mensaje__play {
     position: absolute;
-    right: var(--space-12);
+    left: var(--space-12);
     bottom: var(--space-12);
     display: inline-flex;
     align-items: center;
@@ -254,20 +264,29 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
   }
 
   .mensaje__title {
-    color: var(--color-navy);
-    font-size: var(--font-size-heading-3);
-    font-weight: var(--font-weight-medium);
+    color: var(--color-navy-ink);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
+  }
+
+  .mensaje__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
   }
 
   .mensaje__scripture {
-    color: var(--color-blue);
+    color: var(--color-blue-ink);
     font-size: var(--font-size-body-small);
-    font-style: italic;
+    font-weight: var(--font-weight-medium);
+    font-style: normal;
   }
 
   .mensaje__date {
-    color: var(--color-navy);
-    opacity: 0.6;
+    color: var(--color-blue-ink);
     font-size: var(--font-size-caption);
     letter-spacing: var(--letter-spacing-label);
     text-transform: uppercase;

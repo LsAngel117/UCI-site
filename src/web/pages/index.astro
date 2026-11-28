@@ -123,7 +123,7 @@ const pageDescription = church.shortDescription;
           <SectionLabel accent="gold">{hero.label}</SectionLabel>
 
           <h1 id="hero-heading" class="hero__heading font-display">
-            {hero.headingLineOne}
+            {hero.headingLineOne}{' '}
             <span class="hero__heading-accent">{hero.headingAccent}</span>
           </h1>
 
@@ -195,7 +195,7 @@ const pageDescription = church.shortDescription;
   <SomosUCI />
 
   {/* En UCI + Nos vemos este domingo — one light composite row (mockup). */}
-  <Section id="en-uci" surface="light" spacing="lg" class="invitacion">
+  <Section id="en-uci" surface="light" spacing="sm" class="invitacion">
     <Container>
       <div class="invitacion__grid">
         <ThreePillars />
@@ -209,7 +209,7 @@ const pageDescription = church.shortDescription;
   <ExploraMensajes sermons={home.recentSermons} />
 
   {/* Community mosaic: events + ministries, stories + generosity (mockup). */}
-  <Section id="comunidad" surface="light" spacing="lg" class="mosaico">
+  <Section id="comunidad" surface="light" spacing="sm" class="mosaico">
     <Container>
       <div class="mosaico__rows">
         <div class="mosaico__row mosaico__row--top">
@@ -242,7 +242,7 @@ const pageDescription = church.shortDescription;
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 100svh;
+    min-height: auto;
     background-color: var(--color-black);
     color: var(--color-white);
     overflow: hidden;
@@ -282,22 +282,22 @@ const pageDescription = church.shortDescription;
   }
 
   .hero__stage {
-    flex: 1;
+    flex: none;
     display: grid;
     align-content: end;
-    padding-block: 8rem clamp(3rem, 6vh, 4.5rem);
+    padding-block: 7rem clamp(2rem, 4vh, 3rem);
   }
 
   .hero__content {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-24);
+    gap: var(--space-16);
     max-width: 46rem;
   }
 
   .hero__heading {
-    font-size: var(--font-size-display-xl);
+    font-size: clamp(2.6rem, 1.8rem + 2.2vw, 3.75rem);
     font-weight: var(--font-weight-medium);
     color: var(--color-white);
   }
@@ -321,9 +321,9 @@ const pageDescription = church.shortDescription;
 
   /* --- Service strip ---------------------------------------------------- */
   .hero__strip {
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
-    background-color: rgba(5, 7, 10, 0.55);
-    backdrop-filter: blur(10px);
+    border-top: 1px solid #234ef629;
+    background-color: #0a13208c;
+    /*backdrop-filter: blur(10px);*/
     -webkit-backdrop-filter: blur(10px);
   }
 
@@ -331,7 +331,7 @@ const pageDescription = church.shortDescription;
     display: flex;
     align-items: center;
     gap: clamp(1.5rem, 0.5rem + 3vw, 3.5rem);
-    padding-block: var(--space-16);
+    padding-block: var(--space-12);
   }
 
   .hero__strip-item {
@@ -343,10 +343,11 @@ const pageDescription = church.shortDescription;
   .hero__strip-icon {
     display: grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 1px solid var(--border-on-dark);
-    border-radius: 50%;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: var(--color-gold);
     flex-shrink: 0;
   }
@@ -358,7 +359,7 @@ const pageDescription = church.shortDescription;
   }
 
   .hero__strip-label {
-    color: var(--color-gray);
+    color: var(--color-gold);
     font-size: var(--font-size-caption);
     letter-spacing: var(--letter-spacing-label);
     text-transform: uppercase;
@@ -412,7 +413,7 @@ const pageDescription = church.shortDescription;
      ===================================================================== */
   .invitacion__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
     align-items: stretch;
     gap: clamp(2rem, 1rem + 3vw, 3.5rem);
   }
@@ -453,7 +454,7 @@ const pageDescription = church.shortDescription;
 
   @media (max-width: 767px) {
     .hero {
-      min-height: 92svh;
+      min-height: auto;
     }
 
     .hero__stage {

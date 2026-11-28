@@ -1,22 +1,37 @@
 ---
 /**
- * /contacto — contact information + accessible form (Phase 9B2, docs/01 §18,
- * docs/08 §19).
+ * /contacto — contact information + accessible form (mockup composition).
  *
- * Channels come from `GET /api/v1/settings/public`; unconfigured values are
- * shown honestly as "por confirmar" instead of being invented. The form posts
- * same-origin to `/api/contact` (an Astro proxy), which forwards to the real
- * API endpoint `POST /api/v1/contact`. Delivery is not claimed as an email
- * send: the success state says the message was received.
+ * Hero: supplied worship photograph in `assets/contacto`, with the curved
+ * light edge from the mockup. The practical block below pairs four contact
+ * cards with the dark-headed message form. The final invitation reuses the
+ * approved open-Bible image while the final photograph remains pending.
+ *
+ * Channels come from `GET /api/v1/settings/public`; unconfigured values stay
+ * honest ("por confirmar"). The form posts same-origin to `/api/contact`.
+ * The new subject choice is included in the delivered message because the
+ * public contract intentionally has no separate subject field.
  */
-import { Mail, MapPin, MessageCircle, Phone } from '@lucide/astro';
+import {
+  ArrowRight,
+  ChevronDown,
+  MapPin,
+  Mail,
+  MessageCircle,
+  Phone,
+  Send,
+} from '@lucide/astro';
+import { Image } from 'astro:assets';
 import { getChurchProfile, getNavigation, getSettings } from '../data/site';
 import { buildStaticPageJsonLd } from '../lib/seo';
 import ContentLayout from '../layouts/ContentLayout.astro';
+import Button from '../components/ui/Button.astro';
 import Container from '../components/ui/Container.astro';
 import Section from '../components/ui/Section.astro';
 import SectionLabel from '../components/ui/SectionLabel.astro';
-import SocialIcon from '../components/ui/SocialIcon.astro';
+
+import heroImage from '../assets/contacto/hero-contacto.png';
+import bibleImage from '../assets/home/pillar-aprendemos.png';
 
 const siteUrl = (Astro.site ?? new URL(Astro.url.origin)).href;
 
@@ -29,13 +44,11 @@ const locationCityLine = [church.location.city, church.location.state]
 const whatsappHref = church.whatsapp
   ? `https://wa.me/${church.whatsapp.replace(/[^\d]/g, '')}`
   : null;
-const hasChannels = Boolean(
-  church.phone || church.email || whatsappHref,
-);
+const mapHref = church.location.confirmed ? church.location.mapUrl : null;
 
 const title = 'Contacto | Iglesia UCI';
 const description =
-  'Escríbenos o visítanos. Encuentra la dirección, el teléfono, el correo y las redes sociales de Iglesia UCI.';
+  'Escríbenos o visítanos. Encuentra la dirección, el teléfono, el correo y el WhatsApp de Iglesia UCI.';
 const jsonLd = buildStaticPageJsonLd({
   name: 'Contacto',
   description,
@@ -52,234 +65,370 @@ const jsonLd = buildStaticPageJsonLd({
   church={church}
   navigation={navigation}
 >
-  <Section surface="dark" spacing="lg" class="contact-hero">
-    <div class="contact-hero__atmosphere" aria-hidden="true"></div>
-    <Container>
-      <div class="contact-hero__inner">
-        <SectionLabel>CONTACTO</SectionLabel>
-        <h1 class="contact-hero__title font-display">Contacto</h1>
-        <p class="contact-hero__support text-body-large">
-          Estamos para escucharte. Escríbenos y con gusto te responderemos.
-        </p>
+  <div class="contacto">
+    {/* =================================================================
+        Hero
+        ================================================================= */}
+    <section class="hero" aria-labelledby="contacto-hero-title">
+      <div class="hero__media" aria-hidden="true">
+        <Image
+          class="hero__image"
+          src={heroImage}
+          alt=""
+          width={2048}
+          height={768}
+          widths={[768, 1280, 1920, 2048]}
+          sizes="100vw"
+          format="webp"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+        />
+        <div class="hero__scrim"></div>
       </div>
-    </Container>
-  </Section>
 
-  <Section surface="light" spacing="lg" ariaLabel="Información de contacto y formulario">
-    <Container>
-      <div class="contact-layout">
-        <section class="contact-info" aria-labelledby="contact-info-heading">
-          <h2 id="contact-info-heading" class="contact-section__heading font-display">
-            Información de contacto
-          </h2>
+      <Container>
+        <div class="hero__content">
+          <SectionLabel accent="gold" withRule>Contacto</SectionLabel>
 
-          <div class="contact-info__block">
-            <span class="contact-info__icon" aria-hidden="true">
-              <MapPin size={20} stroke-width={1.75} />
-            </span>
-            <div>
-              <h3 class="contact-info__label">Dirección</h3>
-              <address class="contact-info__address">
-                <span>{church.location.address || 'Dirección por confirmar'}</span>
-                {locationCityLine && <span>{locationCityLine}</span>}
-              </address>
-              {church.location.confirmed && church.location.mapUrl ? (
-                <a
-                  class="contact-info__link"
-                  href={church.location.mapUrl}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  Cómo llegar
-                </a>
-              ) : (
-                <p class="contact-info__muted">Ruta por confirmar.</p>
-              )}
-            </div>
-          </div>
+          <h1 id="contacto-hero-title" class="hero__title font-display">
+            <span>Estamos para</span>{' '}
+            <span class="hero__title-accent">escucharte.</span>
+          </h1>
 
-          {hasChannels ? (
-            <div class="contact-info__block">
-              <span class="contact-info__icon" aria-hidden="true">
-                <Mail size={20} stroke-width={1.75} />
-              </span>
-              <div>
-                <h3 class="contact-info__label">Canales</h3>
-                <ul class="contact-info__channels">
-                  {church.phone && (
-                    <li>
-                      <a href={`tel:${church.phone.replace(/\s+/g, '')}`}>
-                        <Phone size={16} stroke-width={1.75} />
-                        {church.phone}
-                      </a>
-                    </li>
-                  )}
-                  {church.email && (
-                    <li>
-                      <a href={`mailto:${church.email}`}>
-                        <Mail size={16} stroke-width={1.75} />
-                        {church.email}
-                      </a>
-                    </li>
-                  )}
-                  {whatsappHref && (
-                    <li>
-                      <a
-                        href={whatsappHref}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        <MessageCircle size={16} stroke-width={1.75} />
-                        WhatsApp
-                      </a>
-                    </li>
-                  )}
-                </ul>
-              </div>
-            </div>
-          ) : (
-            <p class="contact-info__muted">
-              Teléfono, correo y WhatsApp por confirmar. El formulario queda
-              disponible para escribirnos.
-            </p>
-          )}
-
-          {church.socialLinks.length > 0 && (
-            <div class="contact-info__block">
-              <span class="contact-info__icon" aria-hidden="true">
-                <MessageCircle size={20} stroke-width={1.75} />
-              </span>
-              <div>
-                <h3 class="contact-info__label">Redes sociales</h3>
-                <ul class="contact-info__social">
-                  {church.socialLinks.map((social) => (
-                    <li>
-                      <a
-                        href={social.url}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                        aria-label={social.label}
-                      >
-                        <SocialIcon name={social.platform} size={20} />
-                        <span>{social.label}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section class="contact-form-card" aria-labelledby="contact-form-heading">
-          <h2 id="contact-form-heading" class="contact-section__heading font-display">
-            Envíanos un mensaje
-          </h2>
-          <p class="contact-form__intro">
-            Completa el formulario y te responderemos lo antes posible. Usaremos
-            tus datos únicamente para atender tu mensaje.
+          <p class="hero__support">
+            Escríbenos y con gusto te responderemos.
           </p>
+        </div>
+      </Container>
 
-          <form
-            id="contact-form"
-            class="contact-form"
-            method="post"
-            action="/api/contact"
-            novalidate
-          >
-            <div class="contact-form__field">
-              <label class="contact-form__label" for="contact-name">
-                Nombre <span class="contact-form__required">(requerido)</span>
-              </label>
-              <input
-                class="contact-form__input"
-                id="contact-name"
-                name="name"
-                type="text"
-                autocomplete="name"
-                maxlength="120"
-                required
-                aria-required="true"
-                aria-describedby="contact-name-error"
-              />
-              <p
-                class="contact-form__error"
-                id="contact-name-error"
-                data-error-for="name"
-              ></p>
-            </div>
-
-            <div class="contact-form__field">
-              <label class="contact-form__label" for="contact-email">
-                Correo electrónico <span class="contact-form__required">(requerido)</span>
-              </label>
-              <input
-                class="contact-form__input"
-                id="contact-email"
-                name="email"
-                type="email"
-                autocomplete="email"
-                inputmode="email"
-                maxlength="254"
-                required
-                aria-required="true"
-                aria-describedby="contact-email-error"
-              />
-              <p
-                class="contact-form__error"
-                id="contact-email-error"
-                data-error-for="email"
-              ></p>
-            </div>
-
-            <div class="contact-form__field">
-              <label class="contact-form__label" for="contact-message">
-                Mensaje <span class="contact-form__required">(requerido)</span>
-              </label>
-              <textarea
-                class="contact-form__input contact-form__textarea"
-                id="contact-message"
-                name="message"
-                rows="6"
-                maxlength="5000"
-                required
-                aria-required="true"
-                aria-describedby="contact-message-error"
-              ></textarea>
-              <p
-                class="contact-form__error"
-                id="contact-message-error"
-                data-error-for="message"
-              ></p>
-            </div>
-
-            <button
-              class="contact-form__submit"
-              type="submit"
-              aria-busy="false"
-            >
-              Enviar mensaje
-            </button>
-
-            <p
-              class="contact-form__status"
-              id="contact-status"
-              role="status"
-              aria-live="polite"
-              tabindex="-1"
-            ></p>
-          </form>
-
-          <noscript>
-            <p class="contact-form__status contact-form__status--error">
-              Activa JavaScript para enviar el formulario o utiliza los canales
-              de contacto de esta página.
-            </p>
-          </noscript>
-        </section>
+      <div class="hero__edge" aria-hidden="true">
+        <svg viewBox="0 0 1440 100" preserveAspectRatio="none" focusable="false">
+          <path
+            d="M0 100 L0 52 C 220 20 430 82 720 58 C 980 36 1220 64 1440 30 L1440 100 Z"
+            fill="#f5f5f5"
+          />
+        </svg>
       </div>
-    </Container>
-  </Section>
+    </section>
+
+    {/* =================================================================
+        Contact information + form
+        ================================================================= */}
+    <Section
+      surface="light"
+      spacing="sm"
+      ariaLabel="Información de contacto y formulario"
+    >
+      <Container>
+        <div class="contact-layout">
+          <section class="contact-info" aria-labelledby="contact-info-heading">
+            <SectionLabel accent="gold-ink" withRule>
+              Información de contacto
+            </SectionLabel>
+
+            <h2
+              id="contact-info-heading"
+              class="contact-info__heading font-display"
+            >
+              Contáctanos
+            </h2>
+
+            <p class="contact-info__intro">
+              Si tienes alguna pregunta, quieres más información o deseas ser
+              parte de nuestra iglesia, no dudes en escribirnos.
+            </p>
+
+            <div class="contact-cards">
+              <article class="contact-card">
+                <span class="contact-card__icon" aria-hidden="true">
+                  <MapPin size={24} stroke-width={1.7} />
+                </span>
+                <div class="contact-card__body">
+                  <h3 class="contact-card__title">Dirección</h3>
+                  <address class="contact-card__value">
+                    <span>{church.location.address || 'Dirección por confirmar'}</span>
+                    {locationCityLine && <span>{locationCityLine}</span>}
+                  </address>
+                  {mapHref ? (
+                    <a
+                      class="contact-card__link"
+                      href={mapHref}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      Ver en el mapa
+                      <ArrowRight size={15} stroke-width={1.7} aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span class="contact-card__muted">Ruta por confirmar</span>
+                  )}
+                </div>
+              </article>
+
+              <article class="contact-card">
+                <span class="contact-card__icon" aria-hidden="true">
+                  <Phone size={24} stroke-width={1.7} />
+                </span>
+                <div class="contact-card__body">
+                  <h3 class="contact-card__title">Teléfono</h3>
+                  {church.phone ? (
+                    <a
+                      class="contact-card__value contact-card__value--link"
+                      href={`tel:${church.phone.replace(/\s+/g, '')}`}
+                    >
+                      {church.phone}
+                    </a>
+                  ) : (
+                    <span class="contact-card__value">Teléfono por confirmar</span>
+                  )}
+                </div>
+              </article>
+
+              <article class="contact-card">
+                <span class="contact-card__icon" aria-hidden="true">
+                  <Mail size={24} stroke-width={1.7} />
+                </span>
+                <div class="contact-card__body">
+                  <h3 class="contact-card__title">Correo Electrónico</h3>
+                  {church.email ? (
+                    <a
+                      class="contact-card__value contact-card__value--link"
+                      href={`mailto:${church.email}`}
+                    >
+                      {church.email}
+                    </a>
+                  ) : (
+                    <span class="contact-card__value">Correo por confirmar</span>
+                  )}
+                </div>
+              </article>
+
+              <article class="contact-card">
+                <span class="contact-card__icon" aria-hidden="true">
+                  <MessageCircle size={24} stroke-width={1.7} />
+                </span>
+                <div class="contact-card__body">
+                  <h3 class="contact-card__title">WhatsApp</h3>
+                  {whatsappHref ? (
+                    <a
+                      class="contact-card__value contact-card__value--link"
+                      href={whatsappHref}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {church.whatsapp}
+                    </a>
+                  ) : (
+                    <span class="contact-card__value">WhatsApp por confirmar</span>
+                  )}
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section class="contact-form-card" aria-labelledby="contact-form-heading">
+            <div class="contact-form-card__header">
+              <span class="contact-form-card__icon" aria-hidden="true">
+                <Mail size={30} stroke-width={1.5} />
+              </span>
+              <div>
+                <h2
+                  id="contact-form-heading"
+                  class="contact-form-card__title font-display"
+                >
+                  Envíanos un mensaje
+                </h2>
+                <p class="contact-form-card__intro">
+                  Completa el formulario y te responderemos lo antes posible.
+                </p>
+              </div>
+            </div>
+
+            <div class="contact-form-card__body">
+              <form
+                id="contact-form"
+                class="contact-form"
+                method="post"
+                action="/api/contact"
+                novalidate
+              >
+                <div class="contact-form__row">
+                  <div class="contact-form__field">
+                    <label class="contact-form__label" for="contact-name">
+                      Nombre completo
+                      <span class="contact-form__required" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      class="contact-form__input"
+                      id="contact-name"
+                      name="name"
+                      type="text"
+                      placeholder="Tu nombre"
+                      autocomplete="name"
+                      maxlength="120"
+                      required
+                      aria-required="true"
+                      aria-describedby="contact-name-error"
+                    />
+                    <p
+                      class="contact-form__error"
+                      id="contact-name-error"
+                      data-error-for="name"
+                    ></p>
+                  </div>
+
+                  <div class="contact-form__field">
+                    <label class="contact-form__label" for="contact-email">
+                      Correo electrónico
+                      <span class="contact-form__required" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      class="contact-form__input"
+                      id="contact-email"
+                      name="email"
+                      type="email"
+                      placeholder="tu@correo.com"
+                      autocomplete="email"
+                      inputmode="email"
+                      maxlength="254"
+                      required
+                      aria-required="true"
+                      aria-describedby="contact-email-error"
+                    />
+                    <p
+                      class="contact-form__error"
+                      id="contact-email-error"
+                      data-error-for="email"
+                    ></p>
+                  </div>
+                </div>
+
+                <div class="contact-form__field">
+                  <label class="contact-form__label" for="contact-subject">
+                    Asunto
+                    <span class="contact-form__required" aria-hidden="true">*</span>
+                  </label>
+                  <div class="contact-form__select">
+                    <select
+                      class="contact-form__input"
+                      id="contact-subject"
+                      name="subject"
+                      required
+                      aria-required="true"
+                    >
+                      <option value="" disabled selected>
+                        Selecciona un asunto
+                      </option>
+                      <option value="Consulta general">Consulta general</option>
+                      <option value="Visita a la iglesia">Visita a la iglesia</option>
+                      <option value="Ministerios">Ministerios</option>
+                      <option value="Oración">Oración</option>
+                      <option value="Otro">Otro</option>
+                    </select>
+                    <ChevronDown
+                      size={17}
+                      stroke-width={1.7}
+                      aria-hidden="true"
+                    />
+                  </div>
+                </div>
+
+                <div class="contact-form__field">
+                  <label class="contact-form__label" for="contact-message">
+                    Mensaje
+                    <span class="contact-form__required" aria-hidden="true">*</span>
+                  </label>
+                  <textarea
+                    class="contact-form__input contact-form__textarea"
+                    id="contact-message"
+                    name="message"
+                    rows="6"
+                    maxlength="4800"
+                    placeholder="Escribe tu mensaje aquí..."
+                    required
+                    aria-required="true"
+                    aria-describedby="contact-message-error"
+                  ></textarea>
+                  <p
+                    class="contact-form__error"
+                    id="contact-message-error"
+                    data-error-for="message"
+                  ></p>
+                </div>
+
+                <button
+                  class="contact-form__submit"
+                  type="submit"
+                  aria-busy="false"
+                >
+                  <Send size={16} stroke-width={1.8} aria-hidden="true" />
+                  Enviar mensaje
+                  <ArrowRight size={16} stroke-width={1.7} aria-hidden="true" />
+                </button>
+
+                <p
+                  class="contact-form__status"
+                  id="contact-status"
+                  role="status"
+                  aria-live="polite"
+                  tabindex="-1"
+                ></p>
+              </form>
+
+              <noscript>
+                <p class="contact-form__status contact-form__status--error">
+                  Activa JavaScript para enviar el formulario o utiliza los
+                  canales de contacto de esta página.
+                </p>
+              </noscript>
+            </div>
+          </section>
+        </div>
+      </Container>
+    </Section>
+
+    {/* =================================================================
+        Final invitation
+        ================================================================= */}
+    <section class="contacto-final" aria-labelledby="contacto-final-title">
+      <div class="contacto-final__media" aria-hidden="true">
+        <Image
+          class="contacto-final__image"
+          src={bibleImage}
+          alt=""
+          width={688}
+          height={386}
+          widths={[480, 688, 960]}
+          sizes="100vw"
+          format="webp"
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="contacto-final__scrim"></div>
+      </div>
+
+      <Container>
+        <div class="contacto-final__content">
+          <span class="contacto-final__rule" aria-hidden="true"></span>
+          <h2
+            id="contacto-final-title"
+            class="contacto-final__title font-display"
+          >
+            ¡Te esperamos!
+          </h2>
+          <p class="contacto-final__text">
+            En UCI, somos una familia que crece en Cristo.
+          </p>
+          <div class="contacto-final__action">
+            <Button href="/nosotros" variant="primary" arrow>
+              Conoce más sobre nuestra iglesia
+            </Button>
+          </div>
+        </div>
+      </Container>
+    </section>
+  </div>
 </ContentLayout>
 
 <script is:inline nonce={Astro.locals.cspNonce}>
@@ -321,10 +470,12 @@ const jsonLd = buildStaticPageJsonLd({
       if (!form.reportValidity()) return;
 
       const data = new FormData(form);
+      const subject = String(data.get('subject') ?? '');
+      const message = String(data.get('message') ?? '');
       const payload = {
         name: data.get('name') ?? '',
         email: data.get('email') ?? '',
-        message: data.get('message') ?? '',
+        message: subject ? `Asunto: ${subject}\n\n${message}` : message,
       };
 
       if (submit instanceof HTMLButtonElement) {
@@ -360,11 +511,10 @@ const jsonLd = buildStaticPageJsonLd({
 
         if (response.status === 400) {
           const field = body?.error?.details?.field;
-          const message =
-            body?.error?.message ??
-            'Revisa los campos e intenta de nuevo.';
-          if (field) showFieldError(field, message);
-          setStatus(message, 'error');
+          const responseMessage =
+            body?.error?.message ?? 'Revisa los campos e intenta de nuevo.';
+          if (field) showFieldError(field, responseMessage);
+          setStatus(responseMessage, 'error');
           return;
         }
 
@@ -404,157 +554,286 @@ const jsonLd = buildStaticPageJsonLd({
 </script>
 
 <style>
-  .contact-hero {
-    overflow: hidden;
+  .contacto {
+    --contacto-ink: #0b2a4a;
+    --contacto-blue: #1d5b96;
+    --contacto-soft: #4c6784;
+    background-color: var(--color-white);
+    color: var(--contacto-ink);
   }
 
-  .contact-hero__atmosphere {
-    position: absolute;
-    inset: 0;
-    background: var(--gradient-blue-glow);
-    opacity: 0.4;
-    pointer-events: none;
-  }
-
-  .contact-hero__inner {
+  /* =====================================================================
+     Hero
+     ===================================================================== */
+  .hero {
     position: relative;
     display: flex;
-    flex-direction: column;
-    gap: var(--space-16);
-    max-width: 52rem;
-    padding-block-start: 4.5rem;
-  }
-
-  .contact-hero__title {
-    font-size: var(--font-size-display-l);
-    font-weight: var(--font-weight-medium);
+    align-items: center;
+    min-height: clamp(26rem, 32vw, 30rem);
+    padding-block: 7rem 7rem;
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
     color: var(--color-white);
   }
 
-  .contact-hero__support {
-    max-width: 48ch;
-    color: var(--color-gray-light);
+  .hero__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
   }
 
+  .hero__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 42%;
+  }
+
+  .hero__scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        95deg,
+        rgba(4, 9, 18, 0.96) 0%,
+        rgba(6, 16, 32, 0.78) 44%,
+        rgba(6, 16, 32, 0.2) 75%
+      ),
+      linear-gradient(
+        to top,
+        rgba(5, 15, 28, 0.9) 0%,
+        rgba(5, 15, 28, 0) 50%
+      );
+  }
+
+  .hero__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-16);
+    max-width: 36rem;
+  }
+
+  .hero__title {
+    margin: 0;
+    font-size: clamp(2.6rem, 1.8rem + 2.2vw, 3.75rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.03;
+    letter-spacing: var(--letter-spacing-tight);
+  }
+
+  .hero__title span {
+    display: block;
+  }
+
+  .hero__title-accent {
+    color: var(--color-gold);
+  }
+
+  .hero__support {
+    max-width: 27rem;
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body-large);
+    line-height: var(--line-height-body);
+  }
+
+  .hero__edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6rem;
+    pointer-events: none;
+  }
+
+  .hero__edge svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* =====================================================================
+     Contact information + form
+     ===================================================================== */
   .contact-layout {
     display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    gap: var(--space-48);
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    gap: clamp(2rem, 4vw, 4rem);
     align-items: start;
-  }
-
-  .contact-section__heading {
-    margin-bottom: var(--space-24);
-    color: var(--color-navy);
-    font-size: var(--font-size-heading-2);
-    font-weight: var(--font-weight-medium);
   }
 
   .contact-info {
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
-  }
-
-  .contact-info__block {
-    display: flex;
+    align-items: flex-start;
     gap: var(--space-16);
-    padding-bottom: var(--space-24);
-    border-bottom: 1px solid var(--border-on-light);
   }
 
-  .contact-info__icon {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 1px solid var(--border-on-light);
-    border-radius: var(--radius-md);
-    color: var(--color-blue);
+  .contact-info__heading {
+    margin: 0;
+    color: var(--contacto-ink);
+    font-size: clamp(2.2rem, 1.65rem + 1.8vw, 3.1rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.05;
   }
 
-  .contact-info__label {
-    margin-bottom: var(--space-8);
-    color: var(--color-navy);
-    font-size: var(--font-size-caption);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--letter-spacing-label);
-    text-transform: uppercase;
+  .contact-info__intro {
+    margin: 0;
+    max-width: 32rem;
+    color: var(--contacto-ink);
+    font-size: var(--font-size-body);
+    line-height: 1.65;
   }
 
-  .contact-info__address {
+  .contact-cards {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    color: var(--color-navy);
-    font-size: var(--font-size-body);
-    font-style: normal;
-  }
-
-  .contact-info__channels,
-  .contact-info__social {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-8);
-    font-size: var(--font-size-body);
-  }
-
-  .contact-info__channels a,
-  .contact-info__social a {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-8);
-    color: var(--color-blue);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .contact-info__channels a:hover,
-  .contact-info__social a:hover {
-    color: var(--color-navy);
-  }
-
-  .contact-info__link {
-    display: inline-block;
+    gap: var(--space-12);
+    width: 100%;
     margin-top: var(--space-8);
-    color: var(--color-blue);
-    font-size: var(--font-size-body-small);
+  }
+
+  .contact-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    padding: var(--space-16);
+    border: 1px solid rgba(11, 42, 74, 0.09);
+    border-radius: var(--radius-md);
+    background-color: #fbfcfe;
+  }
+
+  .contact-card__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 50%;
+    background-color: var(--contacto-ink);
+    color: var(--color-white);
+  }
+
+  .contact-card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .contact-card__title {
+    margin: 0;
+    color: var(--contacto-ink);
+    font-size: 0.95rem;
     font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
+  }
+
+  .contact-card__value {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0;
+    color: var(--contacto-ink);
+    font-size: var(--font-size-body-small);
+    font-style: normal;
+    line-height: 1.45;
+  }
+
+  .contact-card__value--link {
+    color: var(--contacto-blue);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 
-  .contact-info__link:hover {
-    color: var(--color-navy);
+  .contact-card__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    color: var(--contacto-blue);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
   }
 
-  .contact-info__muted {
-    color: var(--color-navy);
-    opacity: 0.7;
+  .contact-card__link :global(svg) {
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .contact-card__link:hover :global(svg) {
+    transform: translateX(3px);
+  }
+
+  .contact-card__muted {
+    color: var(--contacto-soft);
     font-size: var(--font-size-body-small);
   }
 
+  /* --- Form card -------------------------------------------------------- */
   .contact-form-card {
-    padding: var(--space-32);
-    border: 1px solid var(--border-on-light);
-    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid rgba(11, 42, 74, 0.1);
+    border-radius: var(--radius-lg);
     background-color: var(--color-white-pure);
+    box-shadow: 0 8px 26px rgba(11, 42, 74, 0.08);
   }
 
-  .contact-form__intro {
-    margin-bottom: var(--space-24);
-    color: var(--color-navy);
-    opacity: 0.8;
-    font-size: var(--font-size-body);
-    line-height: var(--line-height-body);
+  .contact-form-card__header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-16);
+    padding: clamp(1.4rem, 2.5vw, 2rem);
+    background:
+      radial-gradient(
+        circle at 82% 12%,
+        rgba(22, 117, 209, 0.22) 0%,
+        rgba(22, 117, 209, 0) 46%
+      ),
+      var(--contacto-ink);
+    color: var(--color-white);
+  }
+
+  .contact-form-card__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 3.6rem;
+    height: 3.6rem;
+    border: 1px solid var(--color-gold);
+    border-radius: 50%;
+    color: var(--color-gold);
+  }
+
+  .contact-form-card__title {
+    margin: 0;
+    font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.9rem);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-white);
+  }
+
+  .contact-form-card__intro {
+    margin: var(--space-4) 0 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body-small);
+    line-height: 1.5;
+  }
+
+  .contact-form-card__body {
+    padding: clamp(1.4rem, 2.5vw, 2rem);
   }
 
   .contact-form {
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
+    gap: var(--space-16);
+  }
+
+  .contact-form__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-16);
   }
 
   .contact-form__field {
@@ -564,34 +843,64 @@ const jsonLd = buildStaticPageJsonLd({
   }
 
   .contact-form__label {
-    color: var(--color-navy);
-    font-size: var(--font-size-caption);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    color: var(--contacto-ink);
+    font-size: var(--font-size-body-small);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--letter-spacing-label);
-    text-transform: uppercase;
   }
 
   .contact-form__required {
-    font-weight: var(--font-weight-regular, 400);
-    letter-spacing: normal;
-    text-transform: none;
-    opacity: 0.7;
+    color: var(--color-gold-ink);
   }
 
   .contact-form__input {
+    width: 100%;
     min-height: 2.75rem;
     padding: var(--space-8) var(--space-12);
-    border: 1px solid var(--border-on-light);
+    border: 1px solid rgba(11, 42, 74, 0.16);
     border-radius: var(--radius-md);
     background-color: var(--color-white-pure);
-    color: var(--color-navy);
+    color: var(--contacto-ink);
+    font-family: var(--font-sans);
     font-size: var(--font-size-body);
-    font-family: inherit;
+    line-height: 1.35;
+  }
+
+  .contact-form__input::placeholder {
+    color: var(--contacto-soft);
+    opacity: 0.78;
+  }
+
+  .contact-form__input:focus-visible {
+    outline: none;
+    border-color: var(--color-blue);
+    box-shadow: 0 0 0 3px rgba(22, 117, 209, 0.15);
   }
 
   .contact-form__textarea {
-    resize: vertical;
     min-height: 9rem;
+    resize: vertical;
+  }
+
+  .contact-form__select {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .contact-form__select select {
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .contact-form__select :global(svg) {
+    position: absolute;
+    right: 0.8rem;
+    pointer-events: none;
+    color: var(--contacto-ink);
+    opacity: 0.6;
   }
 
   .contact-form__input[aria-invalid='true'] {
@@ -599,12 +908,16 @@ const jsonLd = buildStaticPageJsonLd({
   }
 
   .contact-form__error {
-    min-height: 1.25rem;
+    min-height: 1.1rem;
     color: #b3261e;
     font-size: var(--font-size-body-small);
   }
 
   .contact-form__submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-8);
     align-self: flex-start;
     padding: var(--space-12) var(--space-24);
     border: 1px solid var(--color-gold);
@@ -616,11 +929,22 @@ const jsonLd = buildStaticPageJsonLd({
     font-weight: var(--font-weight-semibold);
     letter-spacing: var(--letter-spacing-nav);
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .contact-form__submit :global(svg:last-child) {
+    transition: transform var(--duration-fast) var(--ease-out);
   }
 
   .contact-form__submit:hover {
     background-color: var(--color-gold-light);
     border-color: var(--color-gold-light);
+  }
+
+  .contact-form__submit:hover :global(svg:last-child) {
+    transform: translateX(3px);
   }
 
   .contact-form__submit:disabled {
@@ -630,6 +954,8 @@ const jsonLd = buildStaticPageJsonLd({
 
   .contact-form__status {
     min-height: 1.5rem;
+    margin: 0;
+    color: var(--contacto-ink);
     font-size: var(--font-size-body);
     font-weight: var(--font-weight-medium);
   }
@@ -643,16 +969,134 @@ const jsonLd = buildStaticPageJsonLd({
     color: #b3261e;
   }
 
-  @media (max-width: 899px) {
+  /* =====================================================================
+     Final invitation
+     ===================================================================== */
+  .contacto-final {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(20rem, 30vw, 26rem);
+    padding-block: clamp(3rem, 5vw, 4.5rem);
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
+    color: var(--color-white);
+  }
+
+  .contacto-final__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .contacto-final__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 58%;
+  }
+
+  .contacto-final__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(5, 18, 34, 0.96) 0%,
+      rgba(5, 18, 34, 0.8) 42%,
+      rgba(5, 18, 34, 0.24) 78%,
+      rgba(5, 18, 34, 0.04) 100%
+    );
+  }
+
+  .contacto-final__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-12);
+    max-width: 36rem;
+  }
+
+  .contacto-final__rule {
+    width: 2rem;
+    height: 2px;
+    background-color: var(--color-gold);
+  }
+
+  .contacto-final__title {
+    margin: var(--space-4) 0 0;
+    font-size: clamp(1.9rem, 1.4rem + 1.7vw, 2.7rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.08;
+    color: var(--color-white);
+  }
+
+  .contacto-final__text {
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body);
+  }
+
+  .contacto-final__action {
+    margin-top: var(--space-4);
+  }
+
+  @media (max-width: 1023px) {
     .contact-layout {
       grid-template-columns: 1fr;
-      gap: var(--space-32);
+    }
+
+    .contact-form-card {
+      max-width: 44rem;
     }
   }
 
   @media (max-width: 639px) {
-    .contact-form-card {
-      padding: var(--space-24);
+    .hero {
+      min-height: 27rem;
+      padding-block: 8rem 6rem;
+    }
+
+    .hero__image {
+      object-position: 62% 42%;
+    }
+
+    .hero__title {
+      font-size: clamp(2.3rem, 9vw, 3rem);
+    }
+
+    .contact-form__row {
+      grid-template-columns: 1fr;
+    }
+
+    .contact-card {
+      padding: var(--space-12);
+    }
+
+    .contact-card__icon {
+      width: 2.8rem;
+      height: 2.8rem;
+    }
+
+    .contacto-final {
+      min-height: 22rem;
+    }
+
+    .contacto-final__scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(5, 18, 34, 0.94) 0%,
+        rgba(5, 18, 34, 0.78) 48%,
+        rgba(5, 18, 34, 0.4) 78%,
+        rgba(5, 18, 34, 0.08) 100%
+      );
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .contact-card__link:hover :global(svg),
+    .contact-form__submit:hover :global(svg:last-child) {
+      transform: none;
     }
   }
 </style>

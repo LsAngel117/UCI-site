@@ -26,7 +26,7 @@ const resolveBlockIcon = (name: string) =>
   BLOCK_ICONS[name as keyof typeof BLOCK_ICONS] ?? Heart;
 ---
 
-<Section id="primera-vez" surface="dark" spacing="lg" class="primera">
+<Section id="primera-vez" surface="dark" spacing="sm" class="primera">
   <div class="primera__photo" aria-hidden="true">
     <Image
       class="primera__photo-image"
@@ -81,7 +81,7 @@ const resolveBlockIcon = (name: string) =>
 <style>
   :global(.primera) {
     overflow: hidden;
-    background: var(--color-black);
+    background: #07182b;
   }
 
   .primera__photo {
@@ -106,9 +106,9 @@ const resolveBlockIcon = (name: string) =>
     inset: 0;
     background: linear-gradient(
       90deg,
-      var(--color-black) 0%,
-      rgba(5, 7, 10, 0.55) 45%,
-      rgba(5, 7, 10, 0.25) 100%
+      #07182b 0%,
+      rgba(7, 24, 43, 0.55) 45%,
+      rgba(7, 24, 43, 0.25) 100%
     );
   }
 
@@ -117,7 +117,7 @@ const resolveBlockIcon = (name: string) =>
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: var(--space-40);
+    gap: var(--space-24);
   }
 
   .primera__header {
@@ -128,7 +128,7 @@ const resolveBlockIcon = (name: string) =>
   }
 
   .primera__heading {
-    font-size: var(--font-size-heading-1);
+    font-size: var(--font-size-heading-2);
     font-weight: var(--font-weight-medium);
     color: var(--color-white);
     text-transform: uppercase;
@@ -144,8 +144,8 @@ const resolveBlockIcon = (name: string) =>
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
     align-items: center;
-    gap: var(--space-32);
-    padding-top: var(--space-32);
+    gap: var(--space-24);
+    padding-top: var(--space-24);
     border-top: 1px solid var(--border-on-dark);
   }
 
@@ -153,7 +153,7 @@ const resolveBlockIcon = (name: string) =>
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-column: span 3;
-    gap: var(--space-32);
+    gap: var(--space-24);
   }
 
   .primera__block {
@@ -176,7 +176,7 @@ const resolveBlockIcon = (name: string) =>
   .primera__block-title {
     color: var(--color-white);
     font-family: var(--font-display);
-    font-size: var(--font-size-heading-3);
+    font-size: clamp(1.3rem, 1.15rem + 0.5vw, 1.6rem);
     font-weight: var(--font-weight-medium);
   }
 

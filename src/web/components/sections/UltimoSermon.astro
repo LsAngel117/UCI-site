@@ -40,7 +40,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
 ---
 
-<Section id="ultimo-sermon" surface="dark" spacing="lg" class="sermon">
+<Section id="ultimo-sermon" surface="dark" spacing="sm" class="sermon">
   <div class="sermon__atmosphere" aria-hidden="true"></div>
 
   <Container>
@@ -55,14 +55,6 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
 
               {sermon.scripture && (
                 <p class="sermon__scripture">
-                  <svg
-                    class="sermon__scripture-ring"
-                    viewBox="0 0 220 60"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <path d="M8 30c18-20 176-24 204-4-16 22-182 26-204 4z" />
-                  </svg>
                   <span>{sermon.scripture}</span>
                 </p>
               )}
@@ -138,7 +130,7 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
 <style>
   :global(.sermon) {
     overflow: hidden;
-    background: var(--color-black);
+    background: #07182b;
   }
 
   .sermon__atmosphere {
@@ -161,14 +153,15 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-24);
+    gap: var(--space-16);
   }
 
   .sermon__title {
     max-width: 16ch;
-    font-size: var(--font-size-display-l);
+    font-size: clamp(2.25rem, 1.6rem + 2vw, 3.25rem);
     font-weight: var(--font-weight-medium);
     color: var(--color-white);
+    text-transform: uppercase;
   }
 
   /* --- Restrained sermon-notes language: one scripture ring (docs §11.5) - */
@@ -180,18 +173,6 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
     font-family: var(--font-display);
     font-size: var(--font-size-heading-3);
     font-style: italic;
-  }
-
-  .sermon__scripture-ring {
-    position: absolute;
-    inset: -6% -4%;
-    width: 108%;
-    height: 112%;
-    fill: none;
-    stroke: var(--color-gold);
-    stroke-width: 1.5;
-    opacity: 0.5;
-    vector-effect: non-scaling-stroke;
   }
 
   .sermon__scripture span {
