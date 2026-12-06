@@ -32,6 +32,16 @@ import { SermonEditorPage } from './src/pages/content/sermons/SermonEditorPage';
 import { SermonListPage } from './src/pages/content/sermons/SermonListPage';
 import { SermonPreviewPage } from './src/pages/content/sermons/SermonPreviewPage';
 import { StoryEditorPage } from './src/pages/content/stories/StoryEditorPage';
+import { MinistryEditorPage } from './src/pages/content/ministries/MinistryEditorPage';
+import { MinistryListPage } from './src/pages/content/ministries/MinistryListPage';
+import { PeopleListPage } from './src/pages/content/people/PeopleListPage';
+import { PersonEditorPage } from './src/pages/content/people/PersonEditorPage';
+import { EventCategoriesPage } from './src/pages/content/events/EventCategoriesPage';
+import { EventEditorPage } from './src/pages/content/events/EventEditorPage';
+import { EventListPage } from './src/pages/content/events/EventListPage';
+import { PageEditorPage } from './src/pages/content/pages/PageEditorPage';
+import { PageListPage } from './src/pages/content/pages/PageListPage';
+import { PagePreviewPage } from './src/pages/content/pages/PagePreviewPage';
 import { StoryListPage } from './src/pages/content/stories/StoryListPage';
 import { MediaLibraryPage } from './src/pages/media/MediaLibraryPage';
 import { NavigationPage } from './src/pages/site/NavigationPage';
@@ -135,6 +145,122 @@ export default function App() {
               element={
                 <RequirePermission permission="pages.read">
                   <StoryEditorPage />
+                </RequirePermission>
+              }
+            />
+
+            <Route
+              path="contenido/ministerios"
+              element={
+                <RequirePermission permission="ministries.read">
+                  <MinistryListPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/ministerios/nuevo"
+              element={
+                <RequirePermission permission="ministries.create">
+                  <MinistryEditorPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/ministerios/:id"
+              element={
+                <RequirePermission permission="ministries.read">
+                  <MinistryEditorPage />
+                </RequirePermission>
+              }
+            />
+
+            <Route
+              path="contenido/personas"
+              element={
+                <RequirePermission permission="sermons.read">
+                  <PeopleListPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/personas/nuevo"
+              element={
+                <RequirePermission permission="sermons.create">
+                  <PersonEditorPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/personas/:id"
+              element={
+                <RequirePermission permission="sermons.read">
+                  <PersonEditorPage />
+                </RequirePermission>
+              }
+            />
+
+            <Route
+              path="contenido/eventos"
+              element={
+                <RequirePermission permission="events.read">
+                  <EventListPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/eventos/nuevo"
+              element={
+                <RequirePermission permission="events.create">
+                  <EventEditorPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/eventos/categorias"
+              element={
+                <RequirePermission permission="events.read">
+                  <EventCategoriesPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/eventos/:id"
+              element={
+                <RequirePermission permission="events.read">
+                  <EventEditorPage />
+                </RequirePermission>
+              }
+            />
+
+            <Route
+              path="contenido/paginas"
+              element={
+                <RequirePermission permission="pages.read">
+                  <PageListPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/paginas/nuevo"
+              element={
+                <RequirePermission permission="pages.create">
+                  <PageEditorPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/paginas/:id/preview"
+              element={
+                <RequirePermission permission="pages.read">
+                  <PagePreviewPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="contenido/paginas/:id"
+              element={
+                <RequirePermission permission="pages.read">
+                  <PageEditorPage />
                 </RequirePermission>
               }
             />

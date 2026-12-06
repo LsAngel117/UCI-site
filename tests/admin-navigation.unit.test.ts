@@ -75,13 +75,15 @@ describe('visibleNav — permission-aware sections', () => {
   });
 
   test('group sections are hidden when every child is hidden', () => {
-    // No content permissions, no media, no admin, no siti — only dashboard.
+    // Only `sermons.read` granted: Contenido shows Sermones and Personas (both
+    // gate on the sermon permission vocabulary); no media/admin/sitio.
     const nav = visibleNav(granted('sermons.read'));
 
     assert.deepEqual(toPaths(nav), ['/', '/contenido']);
     const contenido = findSection(nav, '/contenido');
     assert.deepEqual(toPaths([...(contenido?.children ?? [])]), [
       '/contenido/sermones',
+      '/contenido/personas',
     ]);
     assert.equal(findSection(nav, '/sitio'), undefined);
     assert.equal(findSection(nav, '/administracion'), undefined);

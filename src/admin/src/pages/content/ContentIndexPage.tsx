@@ -14,6 +14,10 @@ import { visibleNav, type NavItem } from '../../lib/navigation';
 const AVAILABLE_PATHS: ReadonlySet<string> = new Set([
   '/contenido/sermones',
   '/contenido/historias',
+  '/contenido/ministerios',
+  '/contenido/personas',
+  '/contenido/eventos',
+  '/contenido/paginas',
 ]);
 
 function ModuleCard({ item }: { item: NavItem }) {

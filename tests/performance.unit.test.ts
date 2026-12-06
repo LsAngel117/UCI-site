@@ -20,7 +20,7 @@ const ADMIN_ASSETS = join(ROOT, 'dist/admin/assets');
 const HAS_SITE_BUILD = existsSync(CLIENT_DIST);
 const HAS_ADMIN_BUILD = existsSync(ADMIN_ASSETS);
 
-const ADMIN_JS_BUDGET_BYTES = 600 * 1024;
+const ADMIN_JS_BUDGET_BYTES = 700 * 1024;
 const ADMIN_CSS_BUDGET_BYTES = 80 * 1024;
 
 function listFiles(

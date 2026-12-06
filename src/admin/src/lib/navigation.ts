@@ -99,6 +99,7 @@ export const NAV: readonly NavItem[] = [
         permissions: ['pages.read'],
         description: 'Páginas institucionales y su estado editorial.',
         phase: '10B',
+        implemented: true,
       },
       {
         to: '/contenido/historias',
@@ -117,6 +118,7 @@ export const NAV: readonly NavItem[] = [
         permissions: ['events.read'],
         description: 'Agenda de eventos y categorías.',
         phase: '10B',
+        implemented: true,
       },
       {
         to: '/contenido/ministerios',
@@ -125,6 +127,16 @@ export const NAV: readonly NavItem[] = [
         permissions: ['ministries.read'],
         description: 'Ministerios publicados y su contenido.',
         phase: '10B',
+        implemented: true,
+      },
+      {
+        to: '/contenido/personas',
+        label: 'Personas',
+        icon: 'user',
+        permissions: ['sermons.read'],
+        description: 'Predicadores y líderes como presencia pública del sitio.',
+        phase: '10B',
+        implemented: true,
       },
     ],
   },
