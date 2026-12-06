@@ -16,6 +16,36 @@ const ANSI_RESET = '\x1b[0m';
 const isWindows = process.platform === 'win32';
 const pnpm = isWindows ? 'pnpm.cmd' : 'pnpm';
 
+/**
+ * Astro 7 auto-backgrounds `astro dev` when it detects an agentic environment
+ * (`am-i-vibing` reads these env vars). A backgrounded `astro dev` exits with
+ * code 0 right after forking, which this orchestrator would read as "web
+ * crashed" and shut the whole stack down (API + panel included). Strip the
+ * agent markers from the `web` child so Astro stays in the foreground and the
+ * orchestrator keeps managing it.
+ */
+const AGENT_ENV_MARKERS = [
+  'OPENCODE',
+  'OPENCODE_BIN_PATH',
+  'OPENCODE_SERVER',
+  'OPENCODE_APP_INFO',
+  'OPENCODE_MODES',
+  'CLAUDECODE',
+  'CURSOR_TRACE_ID',
+  'ANTIGRAVITY_AGENT',
+  'ANTIGRAVITY_PROJECT_ID',
+  'GEMINI_CLI',
+  'CODEX_THREAD_ID',
+  'REPL_ID',
+  'AIDER_API_KEY',
+];
+
+function webChildEnv() {
+  const env = { ...process.env };
+  for (const marker of AGENT_ENV_MARKERS) delete env[marker];
+  return env;
+}
+
 /** @type {{ name: string; color: string; args: string[] }[]} */
 const services = [
   { name: 'api', color: '\x1b[36m', args: ['dev:server'] },
@@ -75,7 +105,7 @@ process.stdout.write(
 for (const service of services) {
   const child = spawn(pnpm, service.args, {
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: process.env,
+    env: service.name === 'web' ? webChildEnv() : process.env,
     detached: !isWindows,
   });
   children.push(child);
