@@ -1,27 +1,45 @@
 ---
 /**
- * /soy-nuevo — first-visit page (Phase 9B2, docs/04 §10, docs/01 §9,
- * docs/03 §16).
+ * /soy-nuevo — first-visit page (mockup-approved composition).
  *
- * Product-controlled copy (what to expect) stays static; the practical
- * information (address and weekly schedule) comes from
- * `GET /api/v1/settings/public`. Missing settings render an honest
- * "por confirmar" state instead of invented times or addresses.
+ * 1. Hero over the supplied greeting photograph.
+ * 2. Light "Tu primera vez en UCI" welcome row.
+ * 3. Dark practical information over the supplied centre-greeting photo.
+ * 4. "Hay un lugar para ti" expressive cards.
+ * 5. Final invitation.
+ *
+ * Practical information (address and weekly schedule) still comes from
+ * settings/public; unconfigured values stay honest ("por confirmar"). The rest
+ * of the copy is transcribed verbatim from the approved mockup.
  */
-import { Clock, Heart, MapPin } from '@lucide/astro';
+import {
+  ArrowRight,
+  CalendarDays,
+  Heart,
+  HeartHandshake,
+  MapPin,
+  Star,
+  Users,
+} from '@lucide/astro';
+import { Image } from 'astro:assets';
 import {
   getChurchProfile,
   getNavigation,
-  getPrimeraVezContent,
   getSettings,
 } from '../data/site';
 import { buildStaticPageJsonLd } from '../lib/seo';
 import ContentLayout from '../layouts/ContentLayout.astro';
 import Button from '../components/ui/Button.astro';
 import Container from '../components/ui/Container.astro';
-import Section from '../components/ui/Section.astro';
 import SectionLabel from '../components/ui/SectionLabel.astro';
 import type { PublicScheduleEntryDto } from '@shared/settings';
+
+import heroImage from '../assets/soy-nuevo/soy-nuevo-hero.png';
+import greetingImage from '../assets/soy-nuevo/saludo-centro.png';
+import worshipImage from '../assets/home/pillar-adoramos.png';
+import bibleImage from '../assets/home/pillar-aprendemos.png';
+import prayerImage from '../assets/home/pillar-intercedemos.png';
+import finalImage from '../assets/soy-nuevo/soy-nuevo-hero-abajo.png';
 
 const siteUrl = (Astro.site ?? new URL(Astro.url.origin)).href;
 const DAY_NAMES = [
@@ -36,10 +54,7 @@ const DAY_NAMES = [
 
 const [settings, navigation] = await Promise.all([getSettings(), getNavigation()]);
 const church = await getChurchProfile(settings);
-const primeraVez = getPrimeraVezContent();
 
-// Settings expose recurring weekly services with an explicit `active` flag.
-// Inactive/placeholder entries are not presented as real meeting times.
 const activeSchedules = (settings?.schedule ?? []).filter(
   (entry) => entry.active,
 );
@@ -52,19 +67,40 @@ const locationCityLine = [church.location.city, church.location.state]
   .filter(Boolean)
   .join(', ');
 const hasRoute = church.location.confirmed && Boolean(church.location.mapUrl);
-const expectBlock = primeraVez.blocks.find(
-  (block) => block.id === 'que-puedes-esperar',
-);
 
 const title = 'Soy nuevo | Iglesia UCI';
 const description =
-  '¿Es tu primera vez en UCI? Conoce qué puedes esperar, cuándo nos reunimos y cómo llegar. Queremos que te sientas como en casa.';
+  'Si es tu primera vez en UCI, queremos acompañarte desde el primer momento. Conoce qué puedes esperar y cómo llegar.';
 const jsonLd = buildStaticPageJsonLd({
   name: 'Soy nuevo',
   description,
   path: '/soy-nuevo',
   siteUrl,
 });
+
+const places = [
+  {
+    title: 'Adoramos',
+    text: 'Alaba a Dios con nosotros.',
+    link: 'Ver Sermones',
+    href: '/sermones',
+    image: worshipImage,
+  },
+  {
+    title: 'Aprendemos',
+    text: 'Crece en la Palabra.',
+    link: 'Conoce más',
+    href: '/nosotros',
+    image: bibleImage,
+  },
+  {
+    title: 'Intercedemos',
+    text: 'Oremos juntos por ti y tu familia.',
+    link: 'Únete',
+    href: '/ministerios',
+    image: prayerImage,
+  },
+];
 ---
 
 <ContentLayout
@@ -75,276 +111,897 @@ const jsonLd = buildStaticPageJsonLd({
   church={church}
   navigation={navigation}
 >
-  <Section surface="dark" spacing="lg" class="newcomer-hero">
-    <div class="newcomer-hero__atmosphere" aria-hidden="true"></div>
-    <Container>
-      <div class="newcomer-hero__inner">
-        <SectionLabel>SOY NUEVO</SectionLabel>
-        <h1 class="newcomer-hero__title font-display">
-          ¿Es tu primera vez en UCI?
-        </h1>
-        <p class="newcomer-hero__support text-body-large">
-          {primeraVez.supportingText}
-        </p>
-        <div class="newcomer-hero__actions">
-          <Button href="/contacto" variant="primary">Escríbenos</Button>
-          <Button href="/sermones" variant="secondary">
-            Escucha un mensaje
-          </Button>
-        </div>
+  <div class="soy-nuevo">
+    {/* =================================================================
+        Hero
+        ================================================================= */}
+    <section class="hero" aria-labelledby="soy-nuevo-hero-title">
+      <div class="hero__media" aria-hidden="true">
+        <Image
+          class="hero__image"
+          src={heroImage}
+          alt=""
+          width={2048}
+          height={768}
+          widths={[768, 1280, 1920, 2048]}
+          sizes="100vw"
+          format="webp"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+        />
+        <div class="hero__scrim"></div>
       </div>
-    </Container>
-  </Section>
 
-  <Section surface="light" spacing="lg" ariaLabel="Información para tu primera visita">
-    <Container>
-      <div class="newcomer-grid">
-        <article class="newcomer-card" aria-labelledby="newcomer-where">
-          <span class="newcomer-card__icon" aria-hidden="true">
-            <MapPin size={24} stroke-width={1.75} />
-          </span>
-          <h2 id="newcomer-where" class="newcomer-card__title font-display">
-            ¿Dónde estamos?
-          </h2>
-          <address class="newcomer-card__address">
+      <Container>
+        <div class="hero__content">
+          <SectionLabel accent="gold" withRule>Bienvenido a UCI</SectionLabel>
+
+          <h1 id="soy-nuevo-hero-title" class="hero__title font-display">
+            <span>Queremos que te</span>{' '}
             <span>
-              {church.location.address || 'Dirección por confirmar'}
+              sientas <span class="hero__title-accent">como en casa.</span>
             </span>
-            {locationCityLine && <span>{locationCityLine}</span>}
-          </address>
-          {hasRoute ? (
-            <a
-              class="newcomer-card__link"
-              href={church.location.mapUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              Cómo llegar
-            </a>
-          ) : (
-            <p class="newcomer-card__muted">Ruta por confirmar.</p>
-          )}
-        </article>
+          </h1>
 
-        <article class="newcomer-card" aria-labelledby="newcomer-when">
-          <span class="newcomer-card__icon" aria-hidden="true">
-            <Clock size={24} stroke-width={1.75} />
-          </span>
-          <h2 id="newcomer-when" class="newcomer-card__title font-display">
-            ¿Cuándo nos reunimos?
-          </h2>
-          {activeSchedules.length > 0 ? (
-            <ul class="newcomer-card__schedule">
-              {activeSchedules.map((entry) => (
-                <li>
-                  <span class="newcomer-card__schedule-name">{entry.name}</span>
-                  <span class="newcomer-card__muted">{formatDay(entry)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p class="newcomer-card__muted">
-              Horarios por confirmar. Escríbenos y te contamos la próxima
-              reunión.
-            </p>
-          )}
-        </article>
-
-        <article class="newcomer-card" aria-labelledby="newcomer-expect">
-          <span class="newcomer-card__icon" aria-hidden="true">
-            <Heart size={24} stroke-width={1.75} />
-          </span>
-          <h2 id="newcomer-expect" class="newcomer-card__title font-display">
-            ¿Qué puedes esperar?
-          </h2>
-          <p class="newcomer-card__body">
-            {expectBlock?.body ??
-              'Un servicio cálido con adoración, enseñanza bíblica y un equipo listo para recibirte con los brazos abiertos.'}
+          <p class="hero__support">
+            Si es tu primera vez, queremos acompañarte desde el primer
+            momento.
           </p>
-        </article>
-      </div>
-    </Container>
-  </Section>
 
-  <Section surface="navy" spacing="lg" ariaLabel="Planea tu visita">
-    <Container narrow>
-      <div class="newcomer-cta">
-        <SectionLabel accent="light">PLANEA TU VISITA</SectionLabel>
-        <h2 class="newcomer-cta__heading font-display">
-          Queremos que te sientas como en casa.
-        </h2>
-        <p class="newcomer-cta__text text-body-large">
-          Si tienes preguntas antes de venir, escríbenos. También puedes
-          conocer nuestros ministerios y escuchar un mensaje mientras tanto.
-        </p>
-        <div class="newcomer-cta__actions">
-          <Button href="/contacto" variant="primary">Contáctanos</Button>
-          <Button href="/ministerios" variant="secondary">
-            Conoce los ministerios
-          </Button>
+          <div class="hero__actions">
+            <Button href="#todo-lo-que-necesitas" variant="primary" arrow>
+              Planea tu visita
+            </Button>
+            <Button href="/sermones" variant="secondary" icon="play">
+              Escucha un mensaje
+            </Button>
+          </div>
         </div>
+      </Container>
+    </section>
+
+    {/* =================================================================
+        Tu primera vez
+        ================================================================= */}
+    <section class="first-time" aria-labelledby="first-time-title">
+      <Container>
+        <div class="first-time__grid">
+          <div class="first-time__lead">
+            <SectionLabel accent="gold-ink" withRule>
+              Tu primera vez en UCI
+            </SectionLabel>
+            <h2 id="first-time-title" class="first-time__title font-display">
+              Nos alegra que estés aquí
+            </h2>
+            <p class="first-time__text">
+              Queremos que te sientas parte de nuestra familia desde el primer
+              momento. Aquí encontrarás un lugar para adorar, aprender y crecer
+              en la fe.
+            </p>
+          </div>
+
+          <div class="first-time__items">
+            <article class="first-time__item">
+              <Users
+                class="first-time__icon"
+                size={42}
+                stroke-width={1.5}
+                aria-hidden="true"
+              />
+              <h3 class="first-time__item-title">Antes de venir</h3>
+              <p class="first-time__item-text">
+                Puedes conocer más sobre nuestra iglesia y nuestros ministerios.
+              </p>
+            </article>
+
+            <article class="first-time__item">
+              <HeartHandshake
+                class="first-time__icon"
+                size={42}
+                stroke-width={1.5}
+                aria-hidden="true"
+              />
+              <h3 class="first-time__item-title">Cuando llegues</h3>
+              <p class="first-time__item-text">
+                Serás recibido por nuestro equipo con alegría.
+              </p>
+            </article>
+
+            <article class="first-time__item">
+              <Heart
+                class="first-time__icon"
+                size={42}
+                stroke-width={1.5}
+                aria-hidden="true"
+              />
+              <h3 class="first-time__item-title">Durante el servicio</h3>
+              <p class="first-time__item-text">
+                Vive un tiempo especial de adoración y enseñanza bíblica.
+              </p>
+            </article>
+          </div>
+        </div>
+      </Container>
+    </section>
+
+    {/* =================================================================
+        Todo lo que necesitas saber
+        ================================================================= */}
+    <section
+      id="todo-lo-que-necesitas"
+      class="know"
+      aria-labelledby="know-title"
+    >
+      <div class="know__media" aria-hidden="true">
+        <Image
+          class="know__image"
+          src={greetingImage}
+          alt=""
+          width={1559}
+          height={768}
+          widths={[768, 1280, 1559]}
+          sizes="(min-width: 768px) 55vw, 100vw"
+          format="webp"
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="know__overlay"></div>
       </div>
-    </Container>
-  </Section>
+
+      <div class="know__content">
+        <h2 id="know-title" class="know__eyebrow">
+          <span class="know__rule" aria-hidden="true"></span>
+          Todo lo que necesitas saber
+        </h2>
+
+        <ul class="know__list">
+          <li class="know__item">
+            <span class="know__icon" aria-hidden="true">
+              <MapPin size={36} stroke-width={1.6} />
+            </span>
+            <div>
+              <h3 class="know__item-title">¿Dónde estamos?</h3>
+              <address class="know__text">
+                <span>{church.location.address || 'Dirección por confirmar'}</span>
+                {locationCityLine && <span>{locationCityLine}</span>}
+              </address>
+              {hasRoute ? (
+                <a
+                  class="know__link"
+                  href={church.location.mapUrl}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Ver en el mapa
+                  <ArrowRight size={14} stroke-width={1.7} aria-hidden="true" />
+                </a>
+              ) : (
+                <p class="know__muted">Ruta por confirmar.</p>
+              )}
+            </div>
+          </li>
+
+          <li class="know__item">
+            <span class="know__icon" aria-hidden="true">
+              <CalendarDays size={36} stroke-width={1.6} />
+            </span>
+            <div>
+              <h3 class="know__item-title">¿Cuándo nos reunimos?</h3>
+              {activeSchedules.length > 0 ? (
+                <ul class="know__schedules">
+                  {activeSchedules.map((entry) => (
+                    <li>
+                      <span class="know__schedule-name">{entry.name}</span>
+                      <span class="know__muted">{formatDay(entry)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p class="know__text">
+                  Horarios por confirmar. Escríbenos para conocer la próxima
+                  reunión.
+                </p>
+              )}
+            </div>
+          </li>
+
+          <li class="know__item">
+            <span class="know__icon" aria-hidden="true">
+              <Star size={36} stroke-width={1.6} />
+            </span>
+            <div>
+              <h3 class="know__item-title">¿Qué puedes esperar?</h3>
+              <p class="know__text">
+                Un servicio cálido con adoración, enseñanza bíblica y un equipo
+                listo para recibirte con los brazos abiertos.
+              </p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    {/* =================================================================
+        Hay un lugar para ti
+        ================================================================= */}
+    <section class="places" aria-labelledby="places-title">
+      <Container>
+        <h2 id="places-title" class="places__title font-display">
+          <span class="places__rule" aria-hidden="true"></span>
+          Hay un lugar para ti
+          <span class="places__rule" aria-hidden="true"></span>
+        </h2>
+
+        <ul class="places__grid">
+          {
+            places.map((place) => (
+              <li class="place-card">
+                <Image
+                  class="place-card__image"
+                  src={place.image}
+                  alt=""
+                  width={686}
+                  height={386}
+                  widths={[360, 520, 686]}
+                  sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 90vw"
+                  format="webp"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div class="place-card__body">
+                  <h3 class="place-card__title">{place.title}</h3>
+                  <p class="place-card__text">{place.text}</p>
+                  <a class="place-card__link" href={place.href}>
+                    {place.link}
+                    <ArrowRight size={15} stroke-width={1.7} aria-hidden="true" />
+                  </a>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </Container>
+    </section>
+
+    {/* =================================================================
+        Final invitation
+        ================================================================= */}
+    <section class="final" aria-labelledby="final-title">
+      <div class="final__media" aria-hidden="true">
+        <Image
+          class="final__image"
+          src={finalImage}
+          alt=""
+          width={2048}
+          height={768}
+          widths={[768, 1280, 1920, 2048]}
+          sizes="100vw"
+          format="webp"
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="final__scrim"></div>
+      </div>
+
+      <Container>
+        <div class="final__content">
+          <span class="final__rule" aria-hidden="true"></span>
+          <h2 id="final-title" class="final__title font-display">
+            Nos encantaría <span>conocerte</span>
+          </h2>
+          <p class="final__text">
+            Si tienes preguntas antes de venir, estamos aquí para ayudarte.
+          </p>
+          <div class="final__actions">
+            <Button href="/contacto" variant="primary" arrow>
+              Contáctanos
+            </Button>
+            <a class="final__link" href="/ministerios">
+              Conoce nuestros ministerios
+              <ArrowRight size={16} stroke-width={1.7} aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      </Container>
+    </section>
+  </div>
 </ContentLayout>
 
 <style>
-  .newcomer-hero {
-    overflow: hidden;
+  .soy-nuevo {
+    --soy-ink: #0b2a4a;
+    --soy-blue: #1d5b96;
+    --soy-soft: #4c6784;
+    background-color: var(--color-white);
+    color: var(--soy-ink);
   }
 
-  .newcomer-hero__atmosphere {
-    position: absolute;
-    inset: 0;
-    background: var(--gradient-blue-glow);
-    opacity: 0.4;
-    pointer-events: none;
+  #todo-lo-que-necesitas {
+    scroll-margin-top: 6rem;
   }
 
-  .newcomer-hero__inner {
+  /* =====================================================================
+     Hero
+     ===================================================================== */
+  .hero {
     position: relative;
     display: flex;
-    flex-direction: column;
-    gap: var(--space-16);
-    max-width: 52rem;
-    padding-block-start: 4.5rem;
-  }
-
-  .newcomer-hero__title {
-    font-size: var(--font-size-display-l);
-    font-weight: var(--font-weight-medium);
+    align-items: center;
+    min-height: clamp(28rem, 32vw, 30rem);
+    padding-block: 7rem 4rem;
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
     color: var(--color-white);
   }
 
-  .newcomer-hero__support {
-    max-width: 48ch;
-    color: var(--color-gray-light);
+  .hero__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
   }
 
-  .newcomer-hero__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-16);
-    margin-top: var(--space-8);
+  .hero__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 45%;
   }
 
-  .newcomer-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-32);
+  .hero__scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        95deg,
+        rgba(4, 9, 18, 0.96) 0%,
+        rgba(6, 16, 32, 0.76) 44%,
+        rgba(6, 16, 32, 0.12) 100%
+      ),
+      linear-gradient(
+        to top,
+        rgba(5, 15, 28, 0.84) 0%,
+        rgba(5, 15, 28, 0) 50%
+      );
   }
 
-  .newcomer-card {
+  .hero__content {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: var(--space-12);
-    padding: var(--space-32);
-    border: 1px solid var(--border-on-light);
-    border-radius: var(--radius-md);
+    max-width: 44rem;
   }
 
-  .newcomer-card__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border: 1px solid var(--border-on-light);
-    border-radius: var(--radius-md);
-    color: var(--color-blue);
-  }
-
-  .newcomer-card__title {
-    color: var(--color-navy);
-    font-size: var(--font-size-heading-3);
+  .hero__title {
+    margin: 0;
+    font-size: clamp(2.5rem, 1.8rem + 2vw, 3.4rem);
     font-weight: var(--font-weight-medium);
+    line-height: 1.02;
+    letter-spacing: var(--letter-spacing-tight);
+    text-transform: uppercase;
   }
 
-  .newcomer-card__address {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    color: var(--color-navy);
-    font-size: var(--font-size-body);
-    font-style: normal;
-  }
-
-  .newcomer-card__schedule {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-12);
-    font-size: var(--font-size-body);
-  }
-
-  .newcomer-card__schedule-name {
+  .hero__title > span {
     display: block;
-    color: var(--color-navy);
-    font-weight: var(--font-weight-semibold);
   }
 
-  .newcomer-card__body {
-    color: var(--color-navy);
-    font-size: var(--font-size-body);
+  .hero__title-accent {
+    color: var(--color-gold);
+  }
+
+  .hero__support {
+    max-width: 30rem;
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body-large);
     line-height: var(--line-height-body);
   }
 
-  .newcomer-card__muted {
-    color: var(--color-navy);
-    opacity: 0.7;
-    font-size: var(--font-size-body-small);
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+    margin-top: var(--space-8);
   }
 
-  .newcomer-card__link {
-    align-self: flex-start;
-    color: var(--color-blue);
-    font-size: var(--font-size-body-small);
-    font-weight: var(--font-weight-semibold);
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  /* =====================================================================
+     Tu primera vez
+     ===================================================================== */
+  .first-time {
+    padding-block: clamp(2.5rem, 4vw, 3.5rem);
+    background-color: var(--color-white);
+    color: var(--soy-ink);
   }
 
-  .newcomer-card__link:hover {
-    color: var(--color-navy);
+  .first-time__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr);
+    align-items: center;
+    gap: clamp(2rem, 4vw, 4rem);
   }
 
-  .newcomer-cta {
+  .first-time__lead {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-12);
+    max-width: 30rem;
+  }
+
+  .first-time__title {
+    margin: 0;
+    color: var(--soy-ink);
+    font-size: clamp(1.7rem, 1.4rem + 0.7vw, 2rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.06;
+  }
+
+  .first-time__text {
+    margin: 0;
+    color: var(--soy-ink);
+    font-size: var(--font-size-body);
+    line-height: 1.65;
+  }
+
+  .first-time__items {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .first-time__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-8);
+    padding-inline: clamp(1rem, 2vw, 1.75rem);
+    border-left: 2px solid rgba(217, 164, 65, 0.75);
+    text-align: center;
+  }
+
+  .first-time__icon {
+    color: var(--soy-blue);
+  }
+
+  .first-time__item-title {
+    margin: var(--space-4) 0 0;
+    color: var(--soy-ink);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
+  }
+
+  .first-time__item-text {
+    margin: 0;
+    color: var(--soy-ink);
+    font-size: var(--font-size-body-small);
+    line-height: 1.55;
+  }
+
+  /* =====================================================================
+     Todo lo que necesitas saber
+     ===================================================================== */
+  .know {
+    display: grid;
+    grid-template-columns: minmax(0, 1.07fr) minmax(0, 0.93fr);
+    min-height: clamp(24rem, 32vw, 30rem);
+    background-color: #07182b;
+    color: var(--color-white);
+  }
+
+  .know__media {
+    position: relative;
+    min-height: 100%;
+    overflow: hidden;
+  }
+
+  .know__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .know__overlay {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        90deg,
+        rgba(5, 18, 34, 0.12) 0%,
+        rgba(5, 18, 34, 0.5) 68%,
+        #07182b 100%
+      ),
+      linear-gradient(to top, rgba(5, 18, 34, 0.72), transparent 55%);
+  }
+
+  .know__content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--space-16);
+    padding: clamp(2.5rem, 4vw, 4rem);
+  }
+
+  .know__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-12);
+    margin: 0;
+    color: var(--color-gold);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-caption);
+    letter-spacing: var(--letter-spacing-label);
+    text-transform: uppercase;
+  }
+
+  .know__eyebrow .know__rule {
+    width: 2rem;
+    height: 1px;
+    background-color: var(--color-gold);
+    opacity: 0.8;
+  }
+
+  .know__list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: 100%;
+    margin-top: var(--space-4);
+  }
+
+  .know__item {
+    display: flex;
     align-items: flex-start;
     gap: var(--space-16);
   }
 
-  .newcomer-cta__heading {
+  .know__icon {
+    flex-shrink: 0;
+    color: var(--color-gold);
+  }
+
+  .know__item-title {
+    margin: 0 0 var(--space-4);
     color: var(--color-white);
-    font-size: var(--font-size-heading-1);
-    font-weight: var(--font-weight-medium);
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    text-transform: uppercase;
   }
 
-  .newcomer-cta__text {
-    max-width: 56ch;
+  .know__text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0;
     color: var(--color-gray-light);
+    font-size: var(--font-size-body-small);
+    font-style: normal;
+    line-height: 1.55;
   }
 
-  .newcomer-cta__actions {
+  .know__muted {
+    margin: var(--space-4) 0 0;
+    color: var(--color-gray);
+    font-size: var(--font-size-body-small);
+  }
+
+  .know__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+    color: var(--color-gold);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .know__schedules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .know__schedules li {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .know__schedule-name {
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* =====================================================================
+     Hay un lugar para ti
+     ===================================================================== */
+  .places {
+    padding-block: clamp(2rem, 3vw, 2.5rem);
+    background-color: var(--color-white);
+    color: var(--soy-ink);
+  }
+
+  .places__title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-16);
+    margin: 0 auto clamp(1.25rem, 2vw, 1.5rem);
+    color: var(--soy-ink);
+    font-size: clamp(1.4rem, 1.15rem + 0.9vw, 1.9rem);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .places__rule {
+    display: inline-block;
+    width: clamp(2rem, 4vw, 3rem);
+    height: 1px;
+    background-color: var(--color-gold);
+  }
+
+  .places__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-16);
+  }
+
+  .place-card {
+    overflow: hidden;
+    border: 1px solid rgba(11, 42, 74, 0.09);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+    box-shadow: 0 1px 2px rgba(11, 42, 74, 0.04);
+  }
+
+  .place-card__image {
+    width: 100%;
+    aspect-ratio: 2.15 / 1;
+    object-fit: cover;
+  }
+
+  .place-card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-12) var(--space-16) var(--space-16);
+    text-align: center;
+  }
+
+  .place-card__title {
+    margin: 0;
+    color: var(--soy-ink);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .place-card__text {
+    margin: 0;
+    color: var(--soy-ink);
+    font-size: var(--font-size-body-small);
+    line-height: 1.5;
+  }
+
+  .place-card__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+    color: var(--color-gold-ink);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .place-card__link :global(svg) {
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .place-card__link:hover :global(svg) {
+    transform: translateX(3px);
+  }
+
+  /* =====================================================================
+     Final invitation
+     ===================================================================== */
+  .final {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(20rem, 30vw, 26rem);
+    padding-block: clamp(3rem, 5vw, 4.5rem);
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
+    color: var(--color-white);
+  }
+
+  .final__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .final__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 45%;
+  }
+
+  .final__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(5, 18, 34, 0.96) 0%,
+      rgba(5, 18, 34, 0.8) 42%,
+      rgba(5, 18, 34, 0.28) 76%,
+      rgba(5, 18, 34, 0.04) 100%
+    );
+  }
+
+  .final__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-12);
+    max-width: 38rem;
+  }
+
+  .final__rule {
+    width: 2rem;
+    height: 2px;
+    background-color: var(--color-gold);
+  }
+
+  .final__title {
+    margin: var(--space-4) 0 0;
+    font-size: clamp(1.8rem, 1.35rem + 1.6vw, 2.7rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.08;
+    letter-spacing: var(--letter-spacing-tight);
+    text-transform: uppercase;
+  }
+
+  .final__title span {
+    color: var(--color-gold);
+  }
+
+  .final__text {
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body);
+  }
+
+  .final__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-16);
+    align-items: center;
+    gap: var(--space-24);
     margin-top: var(--space-8);
   }
 
+  .final__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    color: var(--color-white);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .final__link :global(svg) {
+    color: var(--color-gold);
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .final__link:hover :global(svg) {
+    transform: translateX(3px);
+  }
+
+  /* =====================================================================
+     Responsive
+     ===================================================================== */
   @media (max-width: 1023px) {
-    .newcomer-grid {
+    .first-time__grid {
       grid-template-columns: 1fr;
       gap: var(--space-24);
     }
+
+    .first-time__lead {
+      max-width: 42rem;
+    }
+
+    .know {
+      grid-template-columns: 1fr;
+    }
+
+    .know__media {
+      min-height: 20rem;
+      max-height: 24rem;
+    }
+
+    .know__content {
+      padding-block: var(--space-40);
+    }
   }
 
-  @media (max-width: 639px) {
-    .newcomer-hero__actions,
-    .newcomer-cta__actions {
+  @media (max-width: 767px) {
+    .hero {
+      min-height: 28rem;
+      padding-block: 8rem 4rem;
+    }
+
+    .hero__image {
+      object-position: 62% 48%;
+    }
+
+    .hero__title {
+      font-size: clamp(2.2rem, 8.5vw, 2.95rem);
+    }
+
+    .hero__actions {
       width: 100%;
       flex-direction: column;
       align-items: stretch;
+    }
+
+    .first-time__items {
+      grid-template-columns: 1fr;
+    }
+
+    .first-time__item {
+      padding-block: var(--space-16);
+      padding-inline: 0;
+      border-top: 2px solid rgba(217, 164, 65, 0.75);
+      border-left: 0;
+    }
+
+    .first-time__item:first-child {
+      border-top: 0;
+    }
+
+    .places__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .places__title {
+      flex-wrap: wrap;
+    }
+
+    .final {
+      min-height: 23rem;
+    }
+
+    .final__scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(5, 18, 34, 0.94) 0%,
+        rgba(5, 18, 34, 0.78) 48%,
+        rgba(5, 18, 34, 0.4) 78%,
+        rgba(5, 18, 34, 0.08) 100%
+      );
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .place-card__link:hover :global(svg),
+    .final__link:hover :global(svg) {
+      transform: none;
     }
   }
 </style>
