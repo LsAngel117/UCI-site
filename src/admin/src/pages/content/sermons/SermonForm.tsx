@@ -531,7 +531,7 @@ export function SermonForm({
           accept="IMAGE"
           value={values.coverMediaId}
           onChange={(value) => onChange('coverMediaId', value)}
-          description="Se usa como portada y como imagen Open Graph cuando no definís una propia."
+          description="Se usa como portada y como imagen Open Graph cuando no defines una propia."
           disabled={disabled}
         />
         <div className="form-grid">

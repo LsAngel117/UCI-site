@@ -1,13 +1,14 @@
 ---
 /**
- * StoryCard — published testimony card (improvement B2, docs/04 §15).
+ * StoryCard — editorial testimony card (mockup composition).
  *
- * Stories are editorial and personal, so the card leads with the pull-quote
- * and the display name instead of inventing a summary. The API only returns
- * published + editorially approved rows.
+ * The card keeps the portrait/cover slot, the pull quote, the author and the
+ * action together. Missing cover assets use the honest shared placeholder
+ * until the CMS portraits are connected.
  */
 import { ArrowRight } from '@lucide/astro';
 import type { PublicStoryDto } from '@shared/cms';
+import { formatStoryDate } from '../../lib/format';
 import CoverImage from '../ui/CoverImage.astro';
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const { story } = Astro.props;
+const date = formatStoryDate(story.date ?? story.publishedAt);
 ---
 
 <li class="story-card">
@@ -24,35 +26,56 @@ const { story } = Astro.props;
         class="story-card__image"
         src={story.coverImageUrl}
         alt={story.coverImageAlt ?? `Retrato de ${story.displayName}`}
-        aspect="4 / 5"
+        aspect="16 / 10"
         label={story.displayName}
       />
     </div>
+
     <div class="story-card__body">
       <blockquote class="story-card__quote font-display">
         “{story.quote}”
       </blockquote>
-      <p class="story-card__name">{story.displayName}</p>
-      <span class="story-card__action" aria-hidden="true">
+      <p class="story-card__meta">
+        {story.displayName}
+        {date && <span> · {date}</span>}
+      </p>
+      <span class="story-card__action">
         Leer historia
-        <ArrowRight size={16} stroke-width={1.75} />
+        <ArrowRight size={15} stroke-width={1.7} aria-hidden="true" />
       </span>
     </div>
   </a>
 </li>
 
 <style>
+  .story-card {
+    min-width: 0;
+  }
+
   .story-card__link {
     display: flex;
     flex-direction: column;
-    gap: var(--space-16);
     height: 100%;
+    overflow: hidden;
+    border: 1px solid rgba(11, 42, 74, 0.1);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+    box-shadow: 0 1px 2px rgba(11, 42, 74, 0.04);
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .story-card__link:hover {
+    border-color: rgba(11, 42, 74, 0.2);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
   }
 
   .story-card__media {
     overflow: hidden;
-    border-radius: var(--radius-md);
-    background-color: var(--color-navy-800);
+    background-color: var(--color-navy-ink);
   }
 
   :global(.story-card__image) {
@@ -61,47 +84,61 @@ const { story } = Astro.props;
   }
 
   .story-card__link:hover :global(.story-card__image) {
-    transform: scale(1.05);
+    transform: scale(1.04);
   }
 
   .story-card__body {
     display: flex;
+    flex: 1;
     flex-direction: column;
+    align-items: center;
     gap: var(--space-8);
+    padding: var(--space-16) var(--space-16) var(--space-20);
+    text-align: center;
   }
 
   .story-card__quote {
-    color: var(--color-navy);
-    font-size: var(--font-size-heading-3);
+    margin: 0;
+    color: var(--color-navy-ink);
+    font-size: clamp(1.05rem, 0.95rem + 0.3vw, 1.25rem);
     font-style: italic;
     font-weight: var(--font-weight-medium);
-    line-height: var(--line-height-body-serif);
+    line-height: 1.45;
   }
 
-  .story-card__name {
-    color: var(--color-blue);
-    font-size: var(--font-size-body-small);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--letter-spacing-label);
-    text-transform: uppercase;
+  .story-card__meta {
+    margin: 0;
+    color: var(--color-blue-ink);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.01em;
   }
 
   .story-card__action {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-8);
+    gap: var(--space-4);
     margin-top: var(--space-4);
-    color: var(--color-blue);
+    color: var(--color-gold-ink);
     font-size: var(--font-size-body-small);
     font-weight: var(--font-weight-semibold);
   }
 
+  .story-card__action :global(svg) {
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .story-card__link:hover .story-card__action :global(svg) {
+    transform: translateX(3px);
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    :global(.story-card__image) {
-      transition: none;
+    .story-card__link:hover {
+      transform: none;
     }
 
-    .story-card__link:hover :global(.story-card__image) {
+    .story-card__link:hover :global(.story-card__image),
+    .story-card__link:hover .story-card__action :global(svg) {
       transform: none;
     }
   }

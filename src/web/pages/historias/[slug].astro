@@ -1,57 +1,76 @@
 ---
 /**
- * /historias/[slug] — public story detail (improvement B2).
+ * /historias/[slug] — public story detail (mockup-approved composition).
  *
- * The API only serves published + editorially approved testimonies. A missing
- * or unpublished slug is an honest 404; an API outage is a 503, never a fake
- * "not found". The body is plain text from the CMS and is rendered as
- * paragraphs — no HTML injection.
+ * Published CMS stories win. While the CMS material is being connected, the
+ * known editorial sample slugs fall back to the approved mockup story so the
+ * detail design remains reviewable. Unknown slugs stay honest 404s.
  */
+import {
+  CalendarDays,
+  Link as LinkIcon,
+  Share2,
+  MessageCircle,
+  Star,
+  UserRound,
+} from '@lucide/astro';
+import { Image } from 'astro:assets';
 import { getChurchProfile, getNavigation } from '../../data/site';
-import { getStoryDetail } from '../../data/content';
-import { formatSermonDate } from '../../lib/format';
+import { getStoriesArchive, getStoryDetail } from '../../data/content';
+import { formatStoryDate } from '../../lib/format';
+import { sampleStories, sampleStoryBySlug } from '../../data/story-samples';
 import ContentLayout from '../../layouts/ContentLayout.astro';
 import Button from '../../components/ui/Button.astro';
 import Container from '../../components/ui/Container.astro';
 import CoverImage from '../../components/ui/CoverImage.astro';
-import DetailHero from '../../components/ui/DetailHero.astro';
 import NotFoundState from '../../components/ui/NotFoundState.astro';
-import Section from '../../components/ui/Section.astro';
+import SectionLabel from '../../components/ui/SectionLabel.astro';
+import StoryCard from '../../components/content/StoryCard.astro';
+
+import finalImage from '../../assets/home/pillar-aprendemos.png';
 
 const slug = Astro.params.slug ?? '';
 
-const [church, navigation, result] = await Promise.all([
+const [church, navigation, result, archiveResult] = await Promise.all([
   getChurchProfile(),
   getNavigation(),
   getStoryDetail(slug),
+  getStoriesArchive({
+    page: 1,
+    limit: 4,
+    sort: 'publishedAt',
+    order: 'desc',
+  }),
 ]);
 
-if (result.status === 'unavailable') Astro.response.status = 503;
-
-const story = result.status === 'ok' ? result.data : null;
-const date = story ? formatSermonDate(story.date ?? story.publishedAt) : null;
+const cmsStory = result.status === 'ok' ? result.data : null;
+const sampleStory = sampleStoryBySlug(slug);
+const story = cmsStory ?? sampleStory;
+const date = story ? formatStoryDate(story.date ?? story.publishedAt) : null;
 const paragraphs = story
   ? story.fullStory
       .split(/\n{2,}/)
       .map((paragraph) => paragraph.trim())
       .filter(Boolean)
   : [];
+const shareUrl = story?.seo.canonicalUrl ?? Astro.url.href;
+const shareText = story ? `${story.title} — ${shareUrl}` : shareUrl;
+const facebookHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+const archiveStories =
+  archiveResult.status === 'ok' && archiveResult.data.length > 0
+    ? archiveResult.data
+    : sampleStories;
+const otherStories = archiveStories
+  .filter((candidate) => candidate.slug !== story?.slug)
+  .slice(0, 3);
 
-const notFound = result.status === 'not-found';
+const notFound = !story;
 if (notFound) Astro.response.status = 404;
 
-const errorTitle = notFound
-  ? 'Historia no encontrada | Iglesia UCI'
-  : 'Historia no disponible | Iglesia UCI';
-const errorMessage = notFound
-  ? 'No encontramos esta historia. Puede que el enlace sea incorrecto o que ya no esté publicada.'
-  : 'No pudimos cargar esta historia en este momento. Intenta de nuevo en unos minutos.';
-
-const breadcrumbs = [
-  { label: 'Inicio', href: '/' },
-  { label: 'Historias', href: '/historias' },
-  { label: story?.title ?? 'Historia' },
-];
+const errorTitle = 'Historia no encontrada | Iglesia UCI';
+const errorMessage =
+  'No encontramos esta historia. Puede que el enlace sea incorrecto o que ya no esté publicada.';
 ---
 
 {
@@ -65,57 +84,196 @@ const breadcrumbs = [
       church={church}
       navigation={navigation}
     >
-      <article>
-        <DetailHero
-          label="Historia"
-          title={story.title}
-          breadcrumbs={breadcrumbs}
-          hasMedia={Boolean(story.coverImageUrl)}
-        >
-          <p class="story-hero__quote font-display">“{story.quote}”</p>
-          <p class="story-hero__name">
-            {story.displayName}
-            {date && <span class="story-hero__date"> · {date}</span>}
-          </p>
-          {story.coverImageUrl && (
-            <CoverImage
-              slot="media"
-              src={story.coverImageUrl}
-              alt={story.coverImageAlt ?? `Retrato de ${story.displayName}`}
-              aspect="4 / 5"
-              label={story.displayName}
-              loading="eager"
-            />
-          )}
-        </DetailHero>
+      <div class="historia">
+        {/* =================================================================
+            Hero
+            ================================================================= */}
+        <section class="hero" aria-labelledby="historia-title">
+          <Container>
+            <div class="hero__grid">
+              <div class="hero__content">
+                <SectionLabel accent="gold" withRule>Historias</SectionLabel>
 
-        <Section surface="light" spacing="lg">
-          <Container narrow>
-            <div class="story-body">
-              <blockquote class="story-body__quote font-display">
-                “{story.quote}”
-                <cite>{story.displayName}</cite>
-              </blockquote>
+                <h1 id="historia-title" class="hero__title font-display">
+                  {story.title}
+                </h1>
 
-              {paragraphs.length > 0 ? (
-                paragraphs.map((paragraph) => (
-                  <p class="story-body__text">{paragraph}</p>
-                ))
-              ) : (
-                <p class="story-body__text">
-                  Esta historia todavía no tiene contenido adicional publicado.
+                <p class="hero__support">
+                  Una historia de fe, sanidad y un nuevo comienzo en UCI.
                 </p>
-              )}
 
-              <div class="story-back">
-                <Button href="/historias" variant="text" contrast="navy">
-                  Ver todas las historias
-                </Button>
+                <p class="hero__meta">
+                  <span>
+                    <UserRound size={15} stroke-width={1.7} aria-hidden="true" />
+                    {story.displayName}
+                  </span>
+                  {date && (
+                    <span>
+                      <CalendarDays size={15} stroke-width={1.7} aria-hidden="true" />
+                      {date}
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              <div class="hero__media">
+                <CoverImage
+                  class="hero__image"
+                  src={story.coverImageUrl}
+                  alt={story.coverImageAlt ?? `Retrato de ${story.displayName}`}
+                  aspect="4 / 5"
+                  label={story.displayName}
+                  loading="eager"
+                />
               </div>
             </div>
           </Container>
-        </Section>
-      </article>
+        </section>
+
+        {/* =================================================================
+            Story body
+            ================================================================= */}
+        <section class="story-body-section" aria-label="Historia completa">
+          <Container>
+            <div class="story-layout">
+              <div class="story-main">
+                <blockquote class="story-quote font-display">
+                  “{story.quote}”
+                </blockquote>
+
+                {paragraphs.map((paragraph) => (
+                  <p class="story-text">{paragraph}</p>
+                ))}
+
+                <div class="story-share">
+                  <span class="story-share__label">Compartir esta historia:</span>
+                  <a
+                    class="story-share__button story-share__button--facebook"
+                    href={facebookHref}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                    aria-label="Compartir en Facebook"
+                  >
+                    <Share2 size={17} stroke-width={1.7} aria-hidden="true" />
+                  </a>
+                  <a
+                    class="story-share__button story-share__button--whatsapp"
+                    href={whatsappHref}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                    aria-label="Compartir por WhatsApp"
+                  >
+                    <MessageCircle size={17} stroke-width={1.7} aria-hidden="true" />
+                  </a>
+                  <button
+                    class="story-share__button story-share__button--copy"
+                    type="button"
+                    aria-label="Copiar enlace de la historia"
+                    data-copy-link={shareUrl}
+                  >
+                    <LinkIcon size={17} stroke-width={1.7} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <aside class="story-aside">
+                <div class="story-aside__media">
+                  <CoverImage
+                    class="story-aside__image"
+                    src={story.coverImageUrl}
+                    alt={story.coverImageAlt ?? `Retrato de ${story.displayName}`}
+                    aspect="4 / 3"
+                    label={story.displayName}
+                  />
+                </div>
+
+                <div class="story-about">
+                  <h2 class="story-about__title">Sobre esta historia</h2>
+                  <ul class="story-about__list">
+                    <li>
+                      <UserRound size={20} stroke-width={1.6} aria-hidden="true" />
+                      <span>
+                        <strong>{story.displayName}</strong>
+                        <span>Testimonio de fe</span>
+                      </span>
+                    </li>
+                    {date && (
+                      <li>
+                        <CalendarDays size={20} stroke-width={1.6} aria-hidden="true" />
+                        <span>
+                          <strong>{date}</strong>
+                          <span>Fecha de la historia</span>
+                        </span>
+                      </li>
+                    )}
+                    <li>
+                      <Star size={20} stroke-width={1.6} aria-hidden="true" />
+                      <span>
+                        <strong>Historias que inspiran</strong>
+                        <span>Fe, esperanza y transformación</span>
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+              </aside>
+            </div>
+          </Container>
+        </section>
+
+        {/* =================================================================
+            Other stories
+            ================================================================= */}
+        <section class="other-stories" aria-labelledby="other-stories-title">
+          <Container>
+            <h2 id="other-stories-title" class="other-stories__title font-display">
+              <span class="other-stories__rule" aria-hidden="true"></span>
+              Otras historias que pueden inspirarte
+            </h2>
+
+            <ul class="other-stories__grid">
+              {otherStories.map((otherStory) => (
+                <StoryCard story={otherStory} />
+              ))}
+            </ul>
+          </Container>
+        </section>
+
+        {/* =================================================================
+            Final invitation
+            ================================================================= */}
+        <section class="final" aria-labelledby="story-final-title">
+          <div class="final__media" aria-hidden="true">
+            <Image aria-hidden="true"
+              class="final__image"
+              src={finalImage}
+              alt=""
+              width={688}
+              height={386}
+              widths={[480, 688, 960]}
+              sizes="100vw"
+              format="webp"
+              loading="lazy"
+              decoding="async"
+            />
+            <div class="final__scrim"></div>
+          </div>
+
+          <Container>
+            <div class="final__content">
+              <h2 id="story-final-title" class="final__title font-display">
+                Hay un lugar para ti.
+              </h2>
+              <p class="final__text">
+                Dios continúa escribiendo historias. Nos encantaría que seas
+                parte de esta comunidad.
+              </p>
+              <Button href="/soy-nuevo" variant="primary" arrow>
+                Conoce UCI
+              </Button>
+            </div>
+          </Container>
+        </section>
+      </div>
     </ContentLayout>
   ) : (
     <ContentLayout
@@ -127,7 +285,7 @@ const breadcrumbs = [
       navigation={navigation}
     >
       <NotFoundState
-        title={notFound ? 'Historia no encontrada' : 'No pudimos cargar esta historia'}
+        title="Historia no encontrada"
         message={errorMessage}
         backHref="/historias"
         backLabel="Ver todas las historias"
@@ -136,65 +294,391 @@ const breadcrumbs = [
   )
 }
 
+<script is:inline nonce={Astro.locals.cspNonce}>
+  (() => {
+    document.querySelectorAll('[data-copy-link]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const link = button.getAttribute('data-copy-link');
+        if (!link) return;
+        try {
+          await navigator.clipboard.writeText(link);
+          button.setAttribute('aria-label', 'Enlace copiado');
+          button.dataset.copied = 'true';
+        } catch {
+          // Clipboard access is optional; the visible share links remain.
+        }
+      });
+    });
+  })();
+</script>
+
 <style>
-  .story-hero__quote {
-    max-width: 38ch;
+  .historia {
+    --historia-ink: #0b2a4a;
+    --historia-blue: #1d5b96;
+    --historia-soft: #4c6784;
+    background-color: var(--color-white);
+    color: var(--historia-ink);
+  }
+
+  /* =====================================================================
+     Hero
+     ===================================================================== */
+  .hero {
+    position: relative;
+    padding-block: 7rem 3.5rem;
+    overflow: hidden;
+    background-color: #07182b;
     color: var(--color-white);
-    font-size: var(--font-size-heading-2);
-    font-style: italic;
-    font-weight: var(--font-weight-medium);
-    line-height: var(--line-height-body-serif);
-    text-wrap: balance;
   }
 
-  .story-hero__name {
-    color: var(--color-gold);
-    font-size: var(--font-size-body-small);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--letter-spacing-label);
-    text-transform: uppercase;
+  .hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr);
+    align-items: center;
+    gap: clamp(2rem, 5vw, 5rem);
   }
 
-  .story-hero__date {
-    color: var(--color-gray-light);
-    font-weight: var(--font-weight-regular);
-    letter-spacing: var(--letter-spacing-normal);
-    text-transform: none;
-  }
-
-  .story-body {
+  .hero__content {
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
+    align-items: flex-start;
+    gap: var(--space-16);
+    max-width: 40rem;
   }
 
-  .story-body__quote {
-    padding: var(--space-24);
-    border-left: 3px solid var(--color-gold);
-    background-color: rgba(217, 164, 65, 0.08);
-    color: var(--color-navy);
-    font-size: var(--font-size-heading-2);
-    font-style: italic;
-    line-height: var(--line-height-body-serif);
+  .hero__title {
+    margin: 0;
+    font-size: clamp(2.2rem, 1.6rem + 1.9vw, 3.4rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.03;
+    letter-spacing: var(--letter-spacing-tight);
+    color: var(--color-white);
   }
 
-  .story-body__quote cite {
-    display: block;
-    margin-top: var(--space-12);
-    color: var(--color-blue);
-    font-family: var(--font-sans);
-    font-size: var(--font-size-body-small);
-    font-style: normal;
-  }
-
-  .story-body__text {
-    color: var(--color-navy);
+  .hero__support {
+    margin: 0;
+    max-width: 30rem;
+    color: var(--color-gray-light);
     font-size: var(--font-size-body-large);
-    line-height: var(--line-height-body);
+    line-height: 1.55;
+  }
+
+  .hero__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-16);
+    margin: var(--space-4) 0 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body-small);
+  }
+
+  .hero__meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+  }
+
+  .hero__meta :global(svg) {
+    color: var(--color-gold);
+  }
+
+  .hero__media {
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+  }
+
+  :global(.hero__image) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* =====================================================================
+     Story body
+     ===================================================================== */
+  .story-body-section {
+    padding-block: clamp(2.5rem, 4vw, 4rem);
+    background-color: var(--color-white);
+  }
+
+  .story-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: start;
+    gap: clamp(2rem, 5vw, 5rem);
+  }
+
+  .story-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+  }
+
+  .story-quote {
+    margin: 0;
+    padding-left: var(--space-16);
+    border-left: 3px solid var(--color-gold);
+    color: var(--historia-ink);
+    font-size: clamp(1.35rem, 1.1rem + 0.8vw, 1.7rem);
+    font-style: italic;
+    line-height: 1.45;
+  }
+
+  .story-text {
+    margin: 0;
+    color: var(--historia-ink);
+    font-size: var(--font-size-body);
+    line-height: 1.75;
     white-space: pre-line;
   }
 
-  .story-back {
-    margin-top: var(--space-24);
+  .story-share {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+    margin-top: var(--space-12);
+    color: var(--historia-ink);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .story-share__label {
+    margin-right: var(--space-4);
+  }
+
+  .story-share__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 50%;
+    color: var(--color-white);
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .story-share__button:hover {
+    transform: translateY(-2px);
+  }
+
+  .story-share__button--facebook {
+    background-color: #2563a8;
+  }
+
+  .story-share__button--whatsapp {
+    background-color: #24a86a;
+  }
+
+  .story-share__button--copy {
+    background-color: var(--historia-ink);
+  }
+
+  .story-aside {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+  }
+
+  .story-aside__media {
+    overflow: hidden;
+    border-radius: var(--radius-md);
+  }
+
+  :global(.story-aside__image) {
+    width: 100%;
+    object-fit: cover;
+  }
+
+  .story-about {
+    padding: var(--space-16) var(--space-20);
+    border-radius: var(--radius-md);
+    background-color: #eef4fb;
+  }
+
+  .story-about__title {
+    margin: 0 0 var(--space-12);
+    color: var(--historia-ink);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-medium);
+  }
+
+  .story-about__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+  }
+
+  .story-about__list li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-12);
+    color: var(--historia-ink);
+  }
+
+  .story-about__list li > :global(svg) {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--color-gold-ink);
+  }
+
+  .story-about__list li > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--font-size-body-small);
+    line-height: 1.4;
+  }
+
+  .story-about__list strong {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .story-about__list li > span > span {
+    color: var(--historia-soft);
+    font-size: var(--font-size-caption);
+  }
+
+  /* =====================================================================
+     Other stories
+     ===================================================================== */
+  .other-stories {
+    padding-block: clamp(2.5rem, 4vw, 3.5rem);
+    background-color: var(--color-white);
+  }
+
+  .other-stories__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    margin: 0 0 var(--space-24);
+    color: var(--historia-ink);
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.15;
+  }
+
+  .other-stories__rule {
+    width: 2rem;
+    height: 1px;
+    flex-shrink: 0;
+    background-color: var(--color-gold);
+  }
+
+  .other-stories__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-16);
+  }
+
+  /* =====================================================================
+     Final invitation
+     ===================================================================== */
+  .final {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(18rem, 26vw, 23rem);
+    padding-block: clamp(2.5rem, 4vw, 3.5rem);
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
+    color: var(--color-white);
+  }
+
+  .final__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .final__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 54%;
+  }
+
+  .final__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(5, 18, 34, 0.84) 0%,
+      rgba(5, 18, 34, 0.55) 45%,
+      rgba(5, 18, 34, 0.1) 100%
+    );
+  }
+
+  .final__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-12);
+    max-width: 38rem;
+  }
+
+  .final__title {
+    margin: 0;
+    font-size: clamp(1.8rem, 1.35rem + 1.6vw, 2.6rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.08;
+  }
+
+  .final__text {
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body);
+  }
+
+  /* =====================================================================
+     Responsive
+     ===================================================================== */
+  @media (max-width: 1023px) {
+    .hero__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .hero__media {
+      max-width: 28rem;
+    }
+
+    .story-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .other-stories__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 767px) {
+    .hero {
+      padding-block: 8rem 3rem;
+    }
+
+    .hero__title {
+      font-size: clamp(2.1rem, 8.5vw, 2.8rem);
+    }
+
+    .other-stories__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .final {
+      min-height: 23rem;
+    }
+
+    .final__scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(5, 18, 34, 0.94) 0%,
+        rgba(5, 18, 34, 0.78) 48%,
+        rgba(5, 18, 34, 0.4) 78%,
+        rgba(5, 18, 34, 0.08) 100%
+      );
+    }
   }
 </style>

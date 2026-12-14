@@ -17,6 +17,13 @@ const sermonDateFormatter = new Intl.DateTimeFormat('es-CO', {
   year: 'numeric',
 });
 
+const storyDateFormatter = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'UTC',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+});
+
 const eventDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
 const eventDayFormatters = new Map<string, Intl.DateTimeFormat>();
 const eventMonthFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -121,6 +128,20 @@ function parse(value: string | Date | null | undefined): Date | null {
 export function formatSermonDate(value: string | null | undefined): string | null {
   const date = parse(value);
   return date ? sermonDateFormatter.format(date) : null;
+}
+
+/** Compact editorial date (`12 Abr. 2026`), or `null` when absent/invalid. */
+export function formatStoryDate(value: string | null | undefined): string | null {
+  const date = parse(value);
+  if (!date) return null;
+  const parts = storyDateFormatter.formatToParts(date);
+  const day = parts.find((part) => part.type === 'day')?.value ?? '';
+  const rawMonth = parts.find((part) => part.type === 'month')?.value ?? '';
+  const year = parts.find((part) => part.type === 'year')?.value ?? '';
+  const month = rawMonth.replace('.', '');
+  const monthLabel =
+    month.length > 0 ? `${month.charAt(0).toUpperCase()}${month.slice(1)}.` : '';
+  return `${day} ${monthLabel} ${year}`.trim();
 }
 
 /** Long event instant in church-local time, or `null` when absent/invalid. */

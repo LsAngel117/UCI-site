@@ -1,145 +1,678 @@
 ---
 /**
- * /historias — public stories/testimonies archive (improvement B2).
+ * /historias — published testimony archive (mockup-approved composition).
  *
- * Only published, editorially approved stories are served by
- * `GET /api/v1/stories`. An API outage answers 503 with an honest state; an
- * empty collection is respected as a real empty state.
+ * Real published stories from the API win. While the CMS stories/portraits are
+ * being connected, the editorial sample set keeps the approved design visible
+ * with the shared media placeholders.
  */
+import { Image } from 'astro:assets';
 import { getChurchProfile, getNavigation } from '../../data/site';
 import { getStoriesArchive } from '../../data/content';
-import {
-  ARCHIVE_PAGE_SIZE,
-  buildArchiveHref,
-  parsePage,
-} from '../../lib/archive';
+import { ARCHIVE_PAGE_SIZE } from '../../lib/archive';
+import { buildStaticPageJsonLd } from '../../lib/seo';
+import { sampleStories } from '../../data/story-samples';
 import ContentLayout from '../../layouts/ContentLayout.astro';
-import ArchiveHero from '../../components/ui/ArchiveHero.astro';
 import Button from '../../components/ui/Button.astro';
 import Container from '../../components/ui/Container.astro';
-import EmptyState from '../../components/ui/EmptyState.astro';
-import NotFoundState from '../../components/ui/NotFoundState.astro';
-import Pagination from '../../components/ui/Pagination.astro';
-import Section from '../../components/ui/Section.astro';
+import CoverImage from '../../components/ui/CoverImage.astro';
+import SectionLabel from '../../components/ui/SectionLabel.astro';
 import StoryCard from '../../components/content/StoryCard.astro';
 
-const search = Astro.url.searchParams;
-const requestedPage = parsePage(search.get('page'));
+import heroImage from '../../assets/home/hero-worship.png';
+import ctaImage from '../../assets/home/pillar-adoramos.png';
+import finalImage from '../../assets/home/pillar-aprendemos.png';
 
 const [church, navigation, result] = await Promise.all([
   getChurchProfile(),
   getNavigation(),
   getStoriesArchive({
-    page: requestedPage,
+    page: 1,
     limit: ARCHIVE_PAGE_SIZE,
     sort: 'publishedAt',
     order: 'desc',
   }),
 ]);
 
-if (result.status === 'unavailable') Astro.response.status = 503;
+const cmsStories = result.status === 'ok' ? result.data : [];
+const stories = cmsStories.length > 0 ? cmsStories : sampleStories;
+const featured = stories.find((story) => story.featured) ?? stories[0];
+const otherStories = stories
+  .filter((story) => story.id !== featured?.id)
+  .slice(0, 3);
 
-const meta = result.status === 'ok' ? result.meta : null;
-const page = meta?.page ?? requestedPage;
-const totalPages = meta?.totalPages ?? 1;
-const canonicalPath = page > 1 ? `/historias?page=${page}` : '/historias';
 const title = 'Historias | Iglesia UCI';
 const description =
-  'Historias reales de la comunidad de Iglesia UCI: testimonios de transformación, fe y servicio.';
-
-const outOfRange =
-  result.status === 'ok' && meta !== null && page > totalPages;
-if (outOfRange) Astro.response.status = 404;
-
-const firstPageHref = buildArchiveHref('/historias', search, 1);
-const prevHref =
-  page > 1 ? buildArchiveHref('/historias', search, page - 1) : null;
-const nextHref =
-  page < totalPages ? buildArchiveHref('/historias', search, page + 1) : null;
+  'Historias reales de la comunidad de Iglesia UCI: testimonios de transformación, fe, esperanza y servicio.';
+const siteUrl = (Astro.site ?? new URL(Astro.url.origin)).href;
+const jsonLd = buildStaticPageJsonLd({
+  name: 'Historias',
+  description,
+  path: '/historias',
+  siteUrl,
+});
 ---
 
 <ContentLayout
   title={title}
   description={description}
-  canonicalPath={canonicalPath}
-  noindex={result.status === 'unavailable' || outOfRange}
+  canonicalPath="/historias"
+  jsonLd={jsonLd}
   church={church}
   navigation={navigation}
 >
-  {
-    outOfRange ? (
-      <NotFoundState
-        title="Esta página no existe"
-        message="La página solicitada no existe en el archivo de historias. Vuelve al inicio para seguir explorando."
-        backHref={firstPageHref}
-        backLabel="Ir a la primera página"
-      />
-    ) : (
-      <>
-        <ArchiveHero
-          label="Historias"
-          title="Dios sigue haciendo historia"
-          description="Testimonios reales de personas de nuestra comunidad. Publicamos solo historias aprobadas por sus protagonistas."
+  <div class="historias">
+    {/* =================================================================
+        Hero
+        ================================================================= */}
+    <section class="hero" aria-labelledby="historias-hero-title">
+      <div class="hero__media" aria-hidden="true">
+        <Image aria-hidden="true"
+          class="hero__image"
+          src={heroImage}
+          alt=""
+          width={2307}
+          height={794}
+          widths={[768, 1280, 1920, 2307]}
+          sizes="100vw"
+          format="webp"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
         />
+        <div class="hero__scrim"></div>
+      </div>
 
-        <Section surface="light" spacing="lg">
-          <Container>
-            {
-              result.status === 'unavailable' ? (
-                <EmptyState
-                  title="No pudimos cargar las historias"
-                  message="El archivo de historias no está disponible en este momento. Intenta de nuevo en unos minutos."
-                />
-              ) : result.data.length === 0 ? (
-                <EmptyState
-                  title="Aún no hay historias publicadas"
-                  message="Estamos preparando historias reales de nuestra comunidad. Vuelve pronto."
-                >
-                  <Button href="/" variant="text" contrast="navy">
-                    Volver al inicio
-                  </Button>
-                </EmptyState>
-              ) : (
-                <ul class="story-grid">
-                  {result.data.map((story) => (
-                    <StoryCard story={story} />
-                  ))}
-                </ul>
-              )
-            }
+      <Container>
+        <div class="hero__content">
+          <SectionLabel accent="gold" withRule>Historias</SectionLabel>
 
-            {result.status === 'ok' && totalPages > 1 && (
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                prevHref={prevHref}
-                nextHref={nextHref}
-                label="historias"
+          <h1 id="historias-hero-title" class="hero__title font-display">
+            <span>Dios sigue</span>{' '}
+            <span class="hero__title-accent">transformando vidas.</span>
+          </h1>
+
+          <p class="hero__support">
+            Cada historia es un testimonio de fe, esperanza y del poder de Dios
+            en nuestras vidas.
+          </p>
+
+          <div class="hero__action">
+            <Button href="#historias" variant="primary" arrow>
+              Conoce las historias
+            </Button>
+          </div>
+        </div>
+      </Container>
+    </section>
+
+    {featured && (
+      <section id="historias" class="featured-wrap" aria-labelledby="featured-title">
+        <Container>
+          <article class="featured">
+            <div class="featured__media">
+              <CoverImage
+                class="featured__image"
+                src={featured.coverImageUrl}
+                alt={featured.coverImageAlt ?? `Retrato de ${featured.displayName}`}
+                aspect="4 / 3"
+                label={featured.displayName}
               />
-            )}
-          </Container>
-        </Section>
-      </>
-    )
-  }
+            </div>
+
+            <div class="featured__content">
+              <span class="featured__badge">Historia destacada</span>
+
+              <h2 id="featured-title" class="featured__title font-display">
+                {featured.title}
+              </h2>
+
+              <blockquote class="featured__quote">
+                “{featured.quote}”
+              </blockquote>
+
+              <p class="featured__meta">
+                {featured.displayName} <span aria-hidden="true">·</span>
+                Testimonio de fe
+              </p>
+              <p class="featured__note">
+                Una historia sobre fe, esperanza y transformación.
+              </p>
+
+              <Button
+                href={`/historias/${featured.slug}`}
+                variant="primary"
+                arrow
+              >
+                Leer historia
+              </Button>
+            </div>
+          </article>
+        </Container>
+      </section>
+    )}
+
+    {/* =================================================================
+        Story grid
+        ================================================================= */}
+    <section class="stories" aria-labelledby="stories-title">
+      <Container>
+        <div class="stories__copy">
+          <SectionLabel accent="gold-ink" withRule>Historias</SectionLabel>
+          <h2 id="stories-title" class="stories__title font-display">
+            Cada vida tiene una historia.
+          </h2>
+          <p class="stories__intro">
+            Hay momentos, experiencias y encuentros que merecen ser
+            compartidos. Conoce algunas de las historias de nuestra comunidad.
+          </p>
+        </div>
+
+        {otherStories.length > 0 ? (
+          <ul class="stories__grid">
+            {otherStories.map((story) => (
+              <StoryCard story={story} />
+            ))}
+          </ul>
+        ) : (
+          <p class="stories__empty">
+            Estamos preparando nuevas historias de nuestra comunidad.
+          </p>
+        )}
+      </Container>
+    </section>
+
+    {/* =================================================================
+        Share your story
+        ================================================================= */}
+    <section class="share" aria-labelledby="share-title">
+      <div class="share__media" aria-hidden="true">
+        <Image aria-hidden="true"
+          class="share__image"
+          src={ctaImage}
+          alt=""
+          width={686}
+          height={386}
+          widths={[480, 686, 960]}
+          sizes="100vw"
+          format="webp"
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="share__scrim"></div>
+      </div>
+
+      <Container>
+        <div class="share__content">
+          <span class="share__rule" aria-hidden="true"></span>
+          <h2 id="share-title" class="share__title font-display">
+            Tu historia también <span>puede inspirar.</span>
+          </h2>
+          <p class="share__text">
+            Cada testimonio puede ser una oportunidad para compartir esperanza
+            y recordar lo que Dios ha hecho.
+          </p>
+          <Button href="/contacto" variant="primary" icon="mail" arrow>
+            Comparte tu testimonio
+          </Button>
+        </div>
+      </Container>
+    </section>
+
+    {/* =================================================================
+        Final invitation
+        ================================================================= */}
+    <section class="final" aria-labelledby="final-title">
+      <div class="final__media" aria-hidden="true">
+        <Image aria-hidden="true"
+          class="final__image"
+          src={finalImage}
+          alt=""
+          width={688}
+          height={386}
+          widths={[480, 688, 960]}
+          sizes="100vw"
+          format="webp"
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="final__scrim"></div>
+      </div>
+
+      <Container>
+        <div class="final__content">
+          <h2 id="final-title" class="final__title font-display">
+            Hay un lugar para ti.
+          </h2>
+          <p class="final__text">
+            Dios continúa escribiendo historias. Nos encantaría que seas parte
+            de esta comunidad.
+          </p>
+          <Button href="/soy-nuevo" variant="primary" arrow>
+            Conoce UCI
+          </Button>
+        </div>
+      </Container>
+    </section>
+  </div>
 </ContentLayout>
 
 <style>
-  .story-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-40);
+  .historias {
+    --historias-ink: #0b2a4a;
+    --historias-blue: #1d5b96;
+    --historias-soft: #4c6784;
+    background-color: var(--color-white);
+    color: var(--historias-ink);
   }
 
+  #historias {
+    scroll-margin-top: 6rem;
+  }
+
+  /* =====================================================================
+     Hero
+     ===================================================================== */
+  .hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(25rem, 31vw, 29rem);
+    padding-block: 7rem 4rem;
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
+    color: var(--color-white);
+  }
+
+  .hero__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .hero__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 38%;
+  }
+
+  .hero__scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        95deg,
+        rgba(4, 9, 18, 0.96) 0%,
+        rgba(6, 16, 32, 0.78) 44%,
+        rgba(6, 16, 32, 0.16) 100%
+      ),
+      linear-gradient(
+        to top,
+        rgba(5, 15, 28, 0.9) 0%,
+        rgba(5, 15, 28, 0) 50%
+      );
+  }
+
+  .hero__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-16);
+    max-width: 38rem;
+  }
+
+  .hero__title {
+    margin: 0;
+    font-size: clamp(2.6rem, 1.8rem + 2.2vw, 3.75rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.02;
+    letter-spacing: var(--letter-spacing-tight);
+  }
+
+  .hero__title span {
+    display: block;
+  }
+
+  .hero__title-accent {
+    color: var(--color-gold);
+  }
+
+  .hero__support {
+    max-width: 30rem;
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body-large);
+    line-height: 1.6;
+  }
+
+  .hero__action {
+    margin-top: var(--space-8);
+  }
+
+  /* =====================================================================
+     Featured story
+     ===================================================================== */
+  .featured-wrap {
+    padding-block: clamp(2rem, 3vw, 2.5rem) 0;
+    background-color: var(--color-white);
+  }
+
+  .featured {
+    display: grid;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background-color: var(--historias-ink);
+    box-shadow: 0 8px 28px rgba(11, 42, 74, 0.16);
+    color: var(--color-white);
+  }
+
+  .featured__media {
+    min-height: clamp(15rem, 24vw, 21rem);
+    overflow: hidden;
+  }
+
+  :global(.featured__image) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .featured__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-12);
+    padding: clamp(1.6rem, 3vw, 2.5rem);
+    background:
+      radial-gradient(
+        circle at 82% 18%,
+        rgba(22, 117, 209, 0.16) 0%,
+        rgba(22, 117, 209, 0) 45%
+      ),
+      var(--historias-ink);
+  }
+
+  .featured__badge {
+    display: inline-flex;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--color-gold);
+    border-radius: var(--radius-pill);
+    color: var(--color-gold-light);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--letter-spacing-label);
+    text-transform: uppercase;
+  }
+
+  .featured__title {
+    margin: 0;
+    max-width: 13ch;
+    font-size: clamp(1.9rem, 1.45rem + 1.5vw, 2.8rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.04;
+  }
+
+  .featured__quote {
+    margin: 0;
+    max-width: 34rem;
+    color: var(--color-gold-light);
+    font-family: var(--font-display);
+    font-size: clamp(1rem, 0.9rem + 0.4vw, 1.15rem);
+    font-style: italic;
+    line-height: 1.5;
+  }
+
+  .featured__meta {
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .featured__note {
+    margin: 0;
+    color: var(--color-gray);
+    font-size: var(--font-size-body-small);
+  }
+
+  /* =====================================================================
+     Story grid
+     ===================================================================== */
+  .stories {
+    padding-block: clamp(2.5rem, 4vw, 3.5rem) clamp(3rem, 4.5vw, 4rem);
+    background-color: var(--color-white);
+  }
+
+  .stories__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-8);
+  }
+
+  .stories__title {
+    margin: 0;
+    color: var(--historias-ink);
+    font-size: clamp(2rem, 1.5rem + 1.8vw, 3rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.06;
+  }
+
+  .stories__intro {
+    margin: 0;
+    max-width: 44rem;
+    color: var(--historias-ink);
+    font-size: var(--font-size-body);
+    line-height: 1.6;
+  }
+
+  .stories__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-16);
+    margin-top: var(--space-24);
+  }
+
+  .stories__empty {
+    margin-top: var(--space-24);
+    color: var(--historias-ink);
+    font-size: var(--font-size-body);
+  }
+
+  /* =====================================================================
+     Share your story
+     ===================================================================== */
+  .share {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(16rem, 24vw, 21rem);
+    padding-block: clamp(2.5rem, 4vw, 3.5rem);
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
+    color: var(--color-white);
+  }
+
+  .share__media,
+  .final__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .share__image,
+  .final__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .share__image {
+    object-position: center 42%;
+  }
+
+  .share__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(5, 18, 34, 0.92) 0%,
+      rgba(5, 18, 34, 0.72) 45%,
+      rgba(5, 18, 34, 0.12) 100%
+    );
+  }
+
+  .share__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-12);
+    max-width: 36rem;
+    padding-left: var(--space-24);
+    border-left: 2px solid var(--color-gold);
+  }
+
+  .share__rule {
+    display: none;
+  }
+
+  .share__title {
+    margin: 0;
+    font-size: clamp(1.8rem, 1.35rem + 1.6vw, 2.7rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.08;
+  }
+
+  .share__title span {
+    color: var(--color-gold);
+  }
+
+  .share__text {
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body);
+  }
+
+  /* =====================================================================
+     Final invitation
+     ===================================================================== */
+  .final {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(18rem, 26vw, 23rem);
+    padding-block: clamp(2.5rem, 4vw, 3.5rem);
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #07182b;
+    color: var(--color-white);
+  }
+
+  .final__image {
+    object-position: center 54%;
+  }
+
+  .final__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(5, 18, 34, 0.84) 0%,
+      rgba(5, 18, 34, 0.55) 45%,
+      rgba(5, 18, 34, 0.1) 100%
+    );
+  }
+
+  .final__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-12);
+    max-width: 38rem;
+  }
+
+  .final__title {
+    margin: 0;
+    font-size: clamp(1.8rem, 1.35rem + 1.6vw, 2.6rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.08;
+  }
+
+  .final__text {
+    margin: 0;
+    color: var(--color-gray-light);
+    font-size: var(--font-size-body);
+  }
+
+  /* =====================================================================
+     Responsive
+     ===================================================================== */
   @media (max-width: 1023px) {
-    .story-grid {
+    .featured {
+      grid-template-columns: 1fr;
+    }
+
+    .featured__media {
+      aspect-ratio: 16 / 9;
+      min-height: 0;
+    }
+
+    .stories__grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  @media (max-width: 639px) {
-    .story-grid {
+  @media (max-width: 767px) {
+    .hero {
+      min-height: 28rem;
+      padding-block: 8rem 3rem;
+    }
+
+    .hero__image {
+      object-position: 62% 40%;
+    }
+
+    .hero__title {
+      font-size: clamp(2.3rem, 8.5vw, 3rem);
+    }
+
+    .stories__grid {
       grid-template-columns: 1fr;
+    }
+
+    .share__content {
+      border-left: 0;
+      padding-left: 0;
+    }
+
+    .share__rule {
+      display: block;
+      width: 2rem;
+      height: 2px;
+      background-color: var(--color-gold);
+    }
+
+    .share__scrim,
+    .final__scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(5, 18, 34, 0.94) 0%,
+        rgba(5, 18, 34, 0.78) 48%,
+        rgba(5, 18, 34, 0.36) 80%,
+        rgba(5, 18, 34, 0.08) 100%
+      );
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .share,
+    .final {
+      scroll-behavior: auto;
     }
   }
 </style>

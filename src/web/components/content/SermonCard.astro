@@ -1,11 +1,8 @@
 ---
 /**
- * SermonCard — archive card (docs/03 §18).
- *
- * Cover, title, scripture, date and a play indicator when the sermon has a
- * video. The whole card is one link; the play glyph is decorative.
+ * SermonCard — related sermon card on the detail page (mockup composition).
  */
-import { Play } from '@lucide/astro';
+import { ArrowRight, BookOpen, CalendarDays } from '@lucide/astro';
 import type { PublicSermonDto } from '@shared/cms';
 import { formatSermonDate } from '../../lib/format';
 import CoverImage from '../ui/CoverImage.astro';
@@ -17,7 +14,6 @@ interface Props {
 
 const { sermon, headingLevel: Heading = 'h2' } = Astro.props;
 const date = formatSermonDate(sermon.sermonDate ?? sermon.publishedAt);
-const hasVideo = Boolean(sermon.video);
 ---
 
 <li class="sermon-card">
@@ -30,41 +26,59 @@ const hasVideo = Boolean(sermon.video);
         aspect="16 / 9"
         label={sermon.title}
       />
-      {
-        hasVideo && (
-          <span class="sermon-card__play" aria-hidden="true">
-            <Play size={20} stroke-width={1.75} />
-          </span>
-        )
-      }
     </div>
 
     <div class="sermon-card__body">
       <Heading class="sermon-card__title font-display">{sermon.title}</Heading>
       {sermon.scriptureReference && (
-        <p class="sermon-card__scripture">{sermon.scriptureReference}</p>
+        <p class="sermon-card__meta">
+          <BookOpen size={14} stroke-width={1.7} aria-hidden="true" />
+          {sermon.scriptureReference}
+        </p>
       )}
-      <p class="sermon-card__meta">
-        {sermon.preacher?.displayName ?? sermon.preacherName}
-        {date && <span> · {date}</span>}
-      </p>
+      {date && (
+        <p class="sermon-card__meta">
+          <CalendarDays size={14} stroke-width={1.7} aria-hidden="true" />
+          {date}
+        </p>
+      )}
+      <span class="sermon-card__action">
+        Ver sermón
+        <ArrowRight size={15} stroke-width={1.7} aria-hidden="true" />
+      </span>
     </div>
   </a>
 </li>
 
 <style>
+  .sermon-card {
+    min-width: 0;
+  }
+
   .sermon-card__link {
     display: flex;
     flex-direction: column;
-    gap: var(--space-16);
     height: 100%;
+    overflow: hidden;
+    border: 1px solid rgba(11, 42, 74, 0.1);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+    box-shadow: 0 1px 2px rgba(11, 42, 74, 0.04);
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .sermon-card__link:hover {
+    border-color: rgba(11, 42, 74, 0.2);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
   }
 
   .sermon-card__media {
-    position: relative;
     overflow: hidden;
-    border-radius: var(--radius-md);
-    background-color: var(--color-navy);
+    background-color: var(--color-navy-ink);
   }
 
   :global(.sermon-card__image) {
@@ -73,51 +87,61 @@ const hasVideo = Boolean(sermon.video);
   }
 
   .sermon-card__link:hover :global(.sermon-card__image) {
-    transform: scale(1.05);
-  }
-
-  .sermon-card__play {
-    position: absolute;
-    right: var(--space-12);
-    bottom: var(--space-12);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: var(--radius-pill);
-    background-color: rgba(5, 7, 10, 0.66);
-    color: var(--color-white);
-    backdrop-filter: blur(4px);
+    transform: scale(1.04);
   }
 
   .sermon-card__body {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: var(--space-8);
+    padding: var(--space-16) var(--space-16) var(--space-16);
   }
 
   .sermon-card__title {
-    color: var(--color-navy);
-    font-size: var(--font-size-heading-3);
+    margin: 0;
+    color: var(--color-navy-ink);
+    font-size: clamp(1.1rem, 1rem + 0.3vw, 1.3rem);
     font-weight: var(--font-weight-medium);
-  }
-
-  .sermon-card__scripture {
-    color: var(--color-blue);
-    font-size: var(--font-size-body-small);
-    font-style: italic;
+    line-height: 1.25;
   }
 
   .sermon-card__meta {
-    color: var(--color-navy);
-    opacity: 0.6;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0;
+    color: var(--color-blue-ink);
     font-size: var(--font-size-caption);
-    letter-spacing: var(--letter-spacing-nav);
+    line-height: 1.4;
+  }
+
+  .sermon-card__action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: auto;
+    padding-top: var(--space-4);
+    color: var(--color-gold-ink);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .sermon-card__action :global(svg) {
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .sermon-card__link:hover .sermon-card__action :global(svg) {
+    transform: translateX(3px);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sermon-card__link:hover :global(.sermon-card__image) {
+    .sermon-card__link:hover {
+      transform: none;
+    }
+
+    .sermon-card__link:hover :global(.sermon-card__image),
+    .sermon-card__link:hover .sermon-card__action :global(svg) {
       transform: none;
     }
   }
