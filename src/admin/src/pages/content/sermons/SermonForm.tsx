@@ -7,6 +7,7 @@
  * only renders values and reports edits.
  */
 import type { PersonDto, SermonSeriesDto, TopicDto } from '@shared/cms';
+import { useState } from 'react';
 import type { SermonFormErrors, SermonFormValues } from '../../../lib/sermons-form';
 import { normalizeSlugInput } from '../../../lib/sermons-form';
 import { MediaPicker } from '../../../components/content/MediaPicker';
@@ -31,6 +32,10 @@ interface SermonFormProps {
     value: SermonFormValues[K],
   ) => void;
   onRetryTaxonomy?: () => void;
+  /** Create (or reuse) a topic by free name and select it. */
+  onCreateTopic?: (name: string) => Promise<void>;
+  creatingTopic?: boolean;
+  topicCreateError?: string | null;
 }
 
 interface TextFieldProps {
@@ -156,7 +161,25 @@ export function SermonForm({
   disabled,
   onChange,
   onRetryTaxonomy,
+  onCreateTopic,
+  creatingTopic = false,
+  topicCreateError = null,
 }: SermonFormProps) {
+  const [newTopicName, setNewTopicName] = useState('');
+  const [topicLocalError, setTopicLocalError] = useState<string | null>(null);
+
+  async function submitNewTopic(): Promise<void> {
+    const name = newTopicName.trim();
+    if (name.length === 0) {
+      setTopicLocalError('Escribí el nombre del tema.');
+      return;
+    }
+    if (!onCreateTopic) return;
+    setTopicLocalError(null);
+    await onCreateTopic(name);
+    setNewTopicName('');
+  }
+
   const selectedPreacherExists = taxonomy.people.some(
     (person) => person.id === values.preacherId,
   );
@@ -348,8 +371,8 @@ export function SermonForm({
             </p>
           ) : taxonomy.topics.length === 0 ? (
             <p className="field__help">
-              Todavía no hay temas cargados. Se pueden crear desde la API de
-              taxonomía; esta pantalla no los inventa.
+              Todavía no hay temas creados. Agregá el primero abajo y quedará
+              seleccionado.
             </p>
           ) : (
             <div className="checkbox-grid">
@@ -375,6 +398,46 @@ export function SermonForm({
             </div>
           )}
         </div>
+
+        {onCreateTopic ? (
+          <div className="field">
+            <label className="field__label" htmlFor="sermon-topic-new">
+              Agregar tema
+            </label>
+            <div className="field__inline">
+              <input
+                id="sermon-topic-new"
+                className="field__input"
+                type="text"
+                value={newTopicName}
+                onChange={(event) => setNewTopicName(event.target.value)}
+                placeholder="Ej. Fe, Oración, Familia"
+                disabled={disabled || creatingTopic}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void submitNewTopic();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="button button--quiet"
+                onClick={() => void submitNewTopic()}
+                disabled={
+                  disabled || creatingTopic || newTopicName.trim().length === 0
+                }
+              >
+                {creatingTopic ? 'Agregando…' : 'Agregar y seleccionar'}
+              </button>
+            </div>
+            {topicLocalError || topicCreateError ? (
+              <p className="field__error" role="alert">
+                {topicLocalError ?? topicCreateError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <section className="form-section" aria-labelledby="sermon-scripture">
@@ -437,10 +500,10 @@ export function SermonForm({
         <MediaPicker
           id="sermon-notes-media"
           label="Archivo de notas"
-          accept="DOCUMENT"
+          accept="IMAGE"
           value={values.notesMediaId}
           onChange={(value) => onChange('notesMediaId', value)}
-          description="PDF descargable asociado al sermón."
+          description="Imagen JPG o PNG con las notas (escaneadas o fotografiadas) del sermón."
           disabled={disabled}
         />
       </section>

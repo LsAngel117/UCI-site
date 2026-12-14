@@ -17,6 +17,7 @@ import { formatInstant } from '../../../lib/format';
 import {
   archiveSermon,
   createSermon,
+  createTopic,
   getSermon,
   listPeople,
   listSeries,
@@ -103,6 +104,8 @@ export function SermonEditorPage() {
   const [reloading, setReloading] = useState(false);
   const [taxonomy, setTaxonomy] = useState<SermonTaxonomy>(EMPTY_TAXONOMY);
   const [taxonomyKey, setTaxonomyKey] = useState(0);
+  const [creatingTopic, setCreatingTopic] = useState(false);
+  const [topicError, setTopicError] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -249,6 +252,29 @@ export function SermonEditorPage() {
       delete next[field];
       return next;
     });
+  }
+
+  /** Create (or reuse) a topic by free name and select it on the sermon. */
+  async function createTopicInline(name: string): Promise<void> {
+    setCreatingTopic(true);
+    setTopicError(null);
+    try {
+      const topic = await createTopic({ name });
+      setTaxonomy((current) =>
+        current.topics.some((existing) => existing.id === topic.id)
+          ? current
+          : { ...current, topics: [...current.topics, topic] },
+      );
+      setValues((current) =>
+        current.topicIds.includes(topic.id)
+          ? current
+          : { ...current, topicIds: [...current.topicIds, topic.id] },
+      );
+    } catch (reason) {
+      setTopicError(describeError(reason));
+    } finally {
+      setCreatingTopic(false);
+    }
   }
 
   async function handleSave(event?: FormEvent<HTMLFormElement>) {
@@ -587,6 +613,9 @@ export function SermonEditorPage() {
           disabled={saving || readOnly}
           onChange={changeField}
           onRetryTaxonomy={() => setTaxonomyKey((key) => key + 1)}
+          onCreateTopic={createTopicInline}
+          creatingTopic={creatingTopic}
+          topicCreateError={topicError}
         />
 
         {!readOnly ? (

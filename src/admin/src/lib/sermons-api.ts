@@ -7,6 +7,7 @@
  */
 import type {
   CreateSermonInput,
+  CreateTopicInput,
   ListResponse,
   PersonDto,
   PersonListQuery,
@@ -147,4 +148,12 @@ export function listTopics(
     `/admin/topics${buildQuery({ limit: PICKER_LIMIT, ...query })}`,
     { signal },
   );
+}
+
+/**
+ * Create (or reuse) a topic by name. The server is idempotent by normalized
+ * name, so a "cosmetic" duplicate returns the existing row instead of failing.
+ */
+export function createTopic(input: CreateTopicInput): Promise<TopicDto> {
+  return apiRequest<TopicDto>('/admin/topics', { method: 'POST', body: input });
 }

@@ -12,6 +12,7 @@ import type { PermissionName } from '@shared/api';
 import type { SermonAdminDto } from '@shared/cms';
 import { ApiError, apiRequest, apiRequestList } from '../src/admin/src/lib/api';
 import { buildQuery, pageWindow } from '../src/admin/src/lib/query';
+import { createTopic } from '../src/admin/src/lib/sermons-api';
 import {
   availableLifecycleActions,
   emptySermonForm,
@@ -421,6 +422,37 @@ describe('admin API client — envelopes and errors', () => {
       );
       const headers = captured.init?.headers as Record<string, string>;
       assert.equal(headers['Content-Type'], 'application/json');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  test('createTopic POSTs the free name to /admin/topics', async () => {
+    const original = globalThis.fetch;
+    const captured: { url?: string; init?: RequestInit } = {};
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      captured.url = String(input);
+      captured.init = init;
+      return new Response(
+        JSON.stringify({
+          data: {
+            id: 'topic-1',
+            name: 'Fe',
+            slug: 'fe',
+            createdAt: '2026-12-13T00:00:00.000Z',
+            updatedAt: '2026-12-13T00:00:00.000Z',
+          },
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const topic = await createTopic({ name: 'Fe' });
+      assert.equal(topic.id, 'topic-1');
+      assert.match(String(captured.url), /\/admin\/topics$/);
+      assert.equal(captured.init?.method, 'POST');
+      assert.deepEqual(JSON.parse(String(captured.init?.body)), { name: 'Fe' });
     } finally {
       globalThis.fetch = original;
     }
