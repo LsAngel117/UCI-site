@@ -10,8 +10,11 @@ import {
   BookOpen,
   CalendarDays,
   Clock,
+  Download,
+  FileText,
   Play,
   UserRound,
+  X,
 } from '@lucide/astro';
 import { Image } from 'astro:assets';
 import { getChurchProfile, getNavigation } from '../../data/site';
@@ -60,11 +63,19 @@ const contentBlocks = sermon ? normalizePageContent(sermon.content) : [];
 const related = sermon?.related
   ? sermon.related.filter((item) => item.id !== sermon.id).slice(0, 3)
   : [];
-const hasExtraContent =
-  contentBlocks.length > 0 ||
-  Boolean(sermon?.notesContent) ||
-  Boolean(sermon?.audioUrl) ||
-  Boolean(sermon?.notesUrl);
+const notesParagraphs = sermon?.notesContent
+  ? sermon.notesContent
+      .split(/\n{2,}/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean)
+  : [];
+const hasNotes = Boolean(sermon?.notesContent || sermon?.notesUrl);
+const notesExtension =
+  sermon?.notesUrl?.match(/\.(png|jpe?g|webp|gif)(?:\?|$)/i)?.[1]?.toLowerCase() ??
+  'jpg';
+const notesDownloadName = `notas-${sermon?.slug ?? 'sermon'}.${notesExtension}`;
+const hasMessageContent =
+  contentBlocks.length > 0 || Boolean(sermon?.audioUrl) || hasNotes;
 
 const errorTitle = 'Sermón no encontrado | Iglesia UCI';
 const errorMessage =
@@ -227,16 +238,29 @@ const errorMessage =
                 </h2>
               </div>
 
-              {sermon.scriptureText && (
-                <blockquote class="message__quote">
-                  “{sermon.scriptureText}”
-                  {sermon.scriptureReference && (
-                    <cite>{sermon.scriptureReference}</cite>
-                  )}
-                </blockquote>
-              )}
+              <div class="message__media">
+                {sermon.coverImageUrl ? (
+                  <img
+                    class="message__image"
+                    src={sermon.coverImageUrl}
+                    alt={sermon.coverImageAlt ?? ''}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <div class="message__image message__image--fallback" aria-hidden="true"></div>
+                )}
+                <div class="message__fade" aria-hidden="true"></div>
 
-              <span class="message__cross" aria-hidden="true"></span>
+                {sermon.scriptureText && (
+                  <blockquote class="message__quote">
+                    “{sermon.scriptureText}”
+                    {sermon.scriptureReference && (
+                      <cite>{sermon.scriptureReference}</cite>
+                    )}
+                  </blockquote>
+                )}
+              </div>
             </div>
           </Container>
         </section>
@@ -244,102 +268,235 @@ const errorMessage =
         {/* =================================================================
             Rich content (only when the sermon provides it)
             ================================================================= */}
-        {hasExtraContent && (
+        {hasMessageContent && (
           <section class="sermon-content" aria-labelledby="sermon-content-title">
-            <Container narrow>
-              <h2 id="sermon-content-title" class="sermon-content__heading font-display">
-                Contenido del mensaje
-              </h2>
+            <Container>
+              <div class="sermon-content__layout">
+                <div class="sermon-content__main">
+                  <h2 id="sermon-content-title" class="sermon-content__heading font-display">
+                    Contenido del mensaje
+                  </h2>
 
-              <div class="sermon-content__blocks">
-                {contentBlocks.map((block) => {
-                  if (block.type === 'heading') {
-                    return block.level === 3 ? (
-                      <h3 class="sermon-content__subheading font-display">
-                        {block.text}
-                      </h3>
+                  {contentBlocks.length > 0 ? (
+                    <div class="sermon-content__blocks">
+                      {contentBlocks.map((block) => {
+                        if (block.type === 'heading') {
+                          return block.level === 3 ? (
+                            <h3 class="sermon-content__subheading font-display">
+                              {block.text}
+                            </h3>
+                          ) : (
+                            <h2 class="sermon-content__heading font-display">
+                              {block.text}
+                            </h2>
+                          );
+                        }
+                        if (block.type === 'paragraph') {
+                          return <p class="sermon-content__text">{block.text}</p>;
+                        }
+                        if (block.type === 'list') {
+                          const ListTag = block.ordered ? 'ol' : 'ul';
+                          return (
+                            <ListTag class:list={['sermon-content__list', { 'sermon-content__list--ordered': block.ordered }]}>
+                              {block.items.map((item) => (
+                                <li>{item}</li>
+                              ))}
+                            </ListTag>
+                          );
+                        }
+                        if (block.type === 'quote') {
+                          return (
+                            <blockquote class="sermon-content__quote">
+                              {block.text}
+                              {block.cite && <cite>{block.cite}</cite>}
+                            </blockquote>
+                          );
+                        }
+                        if (block.type === 'cta') {
+                          return (
+                            <div class="sermon-content__action">
+                              <Button href={block.href} variant="primary" external={block.external}>
+                                {block.label}
+                              </Button>
+                            </div>
+                          );
+                        }
+                        return (
+                          <figure class="sermon-content__figure">
+                            <img
+                              class="sermon-content__image"
+                              src={block.src}
+                              alt={block.alt}
+                              aria-hidden={block.alt === '' ? 'true' : undefined}
+                              loading="lazy"
+                              decoding="async"
+                            />
+                            {block.caption && (
+                              <figcaption class="sermon-content__caption">
+                                {block.caption}
+                              </figcaption>
+                            )}
+                          </figure>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p class="sermon-content__text">
+                      Este mensaje no tiene contenido adicional. Consulta o
+                      descarga las notas disponibles en el panel lateral.
+                    </p>
+                  )}
+
+                  {sermon.audioUrl && (
+                    <audio
+                      class="sermon-content__audio"
+                      controls
+                      preload="none"
+                      src={sermon.audioUrl}
+                    >
+                      Tu navegador no admite la reproducción de audio.
+                    </audio>
+                  )}
+                </div>
+
+                {hasNotes && (
+                  <aside class="notes-card" aria-labelledby="notes-card-title">
+                    {sermon.notesUrl ? (
+                      <button
+                        class="notes-card__preview"
+                        type="button"
+                        data-notes-open
+                        aria-label={`Ver imagen de las notas de ${sermon.title}`}
+                      >
+                        <img
+                          src={sermon.notesUrl}
+                          alt={`Notas del sermón: ${sermon.title}`}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </button>
                     ) : (
-                      <h2 class="sermon-content__heading font-display">
-                        {block.text}
-                      </h2>
-                    );
-                  }
-                  if (block.type === 'paragraph') {
-                    return <p class="sermon-content__text">{block.text}</p>;
-                  }
-                  if (block.type === 'list') {
-                    const ListTag = block.ordered ? 'ol' : 'ul';
-                    return (
-                      <ListTag class:list={['sermon-content__list', { 'sermon-content__list--ordered': block.ordered }]}>
-                        {block.items.map((item) => (
-                          <li>{item}</li>
-                        ))}
-                      </ListTag>
-                    );
-                  }
-                  if (block.type === 'quote') {
-                    return (
-                      <blockquote class="sermon-content__quote">
-                        {block.text}
-                        {block.cite && <cite>{block.cite}</cite>}
-                      </blockquote>
-                    );
-                  }
-                  if (block.type === 'cta') {
-                    return (
-                      <div class="sermon-content__action">
-                        <Button href={block.href} variant="primary" external={block.external}>
-                          {block.label}
-                        </Button>
-                      </div>
-                    );
-                  }
-                  return (
-                    <figure class="sermon-content__figure">
-                      <img
-                        class="sermon-content__image"
-                        src={block.src}
-                        alt={block.alt}
-                        aria-hidden={block.alt === '' ? 'true' : undefined}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      {block.caption && (
-                        <figcaption class="sermon-content__caption">
-                          {block.caption}
-                        </figcaption>
+                      <span class="notes-card__icon" aria-hidden="true">
+                        <FileText size={26} stroke-width={1.6} />
+                      </span>
+                    )}
+                    <h3 id="notes-card-title" class="notes-card__title font-display">
+                      Notas del mensaje
+                    </h3>
+                    <p class="notes-card__text">
+                      Consulta las notas mientras escuchas o descárgalas para
+                      tu estudio personal.
+                    </p>
+                    <div class="notes-card__actions">
+                      <button
+                        class="notes-action notes-action--primary"
+                        type="button"
+                        data-notes-open
+                      >
+                        <FileText size={16} stroke-width={1.7} aria-hidden="true" />
+                        Ver notas
+                      </button>
+                      {sermon.notesUrl ? (
+                        <a
+                          class="notes-action notes-action--secondary"
+                          href={sermon.notesUrl}
+                          download={notesDownloadName}
+                        >
+                          <Download size={16} stroke-width={1.7} aria-hidden="true" />
+                          Descargar notas
+                        </a>
+                      ) : (
+                        <button
+                          class="notes-action notes-action--secondary"
+                          type="button"
+                          data-notes-download
+                        >
+                          <Download size={16} stroke-width={1.7} aria-hidden="true" />
+                          Descargar notas
+                        </button>
                       )}
-                    </figure>
-                  );
-                })}
-
-                {sermon.notesContent && (
-                  <p class="sermon-content__text sermon-content__text--pre">
-                    {sermon.notesContent}
-                  </p>
-                )}
-
-                {sermon.audioUrl && (
-                  <audio
-                    class="sermon-content__audio"
-                    controls
-                    preload="none"
-                    src={sermon.audioUrl}
-                  >
-                    Tu navegador no admite la reproducción de audio.
-                  </audio>
-                )}
-
-                {sermon.notesUrl && (
-                  <div class="sermon-content__action">
-                    <Button href={sermon.notesUrl} variant="secondary" external>
-                      Descargar notas
-                    </Button>
-                  </div>
+                    </div>
+                  </aside>
                 )}
               </div>
             </Container>
           </section>
+        )}
+
+        {hasNotes && (
+          <dialog
+            id="notes-modal"
+            class="notes-modal"
+            aria-labelledby="notes-modal-title"
+            data-notes-filename={`notas-${sermon.slug}.txt`}
+          >
+            <div class="notes-modal__panel">
+              <header class="notes-modal__header">
+                <div>
+                  <span class="notes-modal__eyebrow">Notas del mensaje</span>
+                  <h2 id="notes-modal-title" class="notes-modal__title font-display">
+                    {sermon.title}
+                  </h2>
+                </div>
+                <button
+                  class="notes-modal__close"
+                  type="button"
+                  data-notes-close
+                  aria-label="Cerrar notas"
+                >
+                  <X size={20} stroke-width={1.8} aria-hidden="true" />
+                </button>
+              </header>
+
+              <div class="notes-modal__body" data-notes-body>
+                {sermon.notesUrl && (
+                  <img
+                    class="notes-modal__image"
+                    src={sermon.notesUrl}
+                    alt={`Notas del sermón: ${sermon.title}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
+                {notesParagraphs.length > 0 ? (
+                  notesParagraphs.map((paragraph) => <p>{paragraph}</p>)
+                ) : sermon.notesUrl ? null : (
+                  <p>
+                    Las notas de este mensaje están disponibles para descargar.
+                  </p>
+                )}
+              </div>
+
+              <footer class="notes-modal__footer">
+                {sermon.notesUrl ? (
+                  <a
+                    class="notes-modal__download"
+                    href={sermon.notesUrl}
+                    download={notesDownloadName}
+                  >
+                    <Download size={16} stroke-width={1.7} aria-hidden="true" />
+                    Descargar notas
+                  </a>
+                ) : (
+                  <button
+                    class="notes-modal__download"
+                    type="button"
+                    data-notes-download
+                  >
+                    <Download size={16} stroke-width={1.7} aria-hidden="true" />
+                    Descargar notas
+                  </button>
+                )}
+                <button
+                  class="notes-modal__subtle"
+                  type="button"
+                  data-notes-close
+                >
+                  Cerrar
+                </button>
+              </footer>
+            </div>
+          </dialog>
         )}
 
         {/* =================================================================
@@ -415,6 +572,51 @@ const errorMessage =
     </ContentLayout>
   )
 }
+
+<script is:inline nonce={Astro.locals.cspNonce}>
+  (() => {
+    const modal = document.getElementById('notes-modal');
+    if (!(modal instanceof HTMLDialogElement)) return;
+
+    const body = modal.querySelector('[data-notes-body]');
+    const titleElement = modal.querySelector('#notes-modal-title');
+    const title = titleElement?.textContent?.trim() || 'Notas del mensaje';
+
+    document.querySelectorAll('[data-notes-open]').forEach((button) => {
+      button.addEventListener('click', () => modal.showModal());
+    });
+
+    modal.querySelectorAll('[data-notes-close]').forEach((button) => {
+      button.addEventListener('click', () => modal.close());
+    });
+
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) modal.close();
+    });
+
+    const download = () => {
+      const filename =
+        modal.getAttribute('data-notes-filename') || 'notas-sermon.txt';
+      const text =
+        body instanceof HTMLElement ? body.innerText.trim() : '';
+      const blob = new Blob([`${title}\n\n${text}\n`], {
+        type: 'text/plain;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    };
+
+    document.querySelectorAll('[data-notes-download]').forEach((button) => {
+      button.addEventListener('click', download);
+    });
+  })();
+</script>
 
 <style>
   .sermon-detail {
@@ -625,52 +827,109 @@ const errorMessage =
   }
 
   .message__card {
-    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    align-items: center;
-    gap: clamp(2rem, 4vw, 4rem);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    min-height: clamp(13rem, 18vw, 16rem);
     overflow: hidden;
-    padding: clamp(1.75rem, 3vw, 2.75rem);
     border-radius: var(--radius-lg);
-    background:
-      radial-gradient(circle at 80% 40%, rgba(22, 117, 209, 0.18), transparent 40%),
-      #0b2a4a;
+    background-color: #061a33;
+    box-shadow: 0 8px 28px rgba(11, 42, 74, 0.14);
     color: var(--color-white);
-    isolation: isolate;
   }
 
   .message__copy {
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
     gap: var(--space-8);
-    max-width: 38rem;
+    padding: clamp(1.75rem, 3vw, 2.75rem);
   }
 
   .message__label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
     color: var(--color-gold);
     font-size: var(--font-size-caption);
     font-weight: var(--font-weight-semibold);
     letter-spacing: var(--letter-spacing-label);
     text-transform: uppercase;
+    text-shadow: 0 1px 2px rgba(5, 7, 10, 0.55);
+  }
+
+  .message__label::before {
+    content: '';
+    width: 0.55rem;
+    height: 0.55rem;
+    background-color: var(--color-gold);
   }
 
   .message__title {
     margin: 0;
+    max-width: 28ch;
     font-size: clamp(1.4rem, 1.15rem + 1vw, 2rem);
     font-weight: var(--font-weight-medium);
     line-height: 1.2;
+    color: var(--color-white);
+    text-shadow:
+      0 1px 2px rgba(5, 7, 10, 0.55),
+      0 8px 22px rgba(5, 7, 10, 0.38);
+  }
+
+  .message__media {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 100%;
+    padding: clamp(1.5rem, 3vw, 2.5rem);
+    overflow: hidden;
+    border-left: 2px solid var(--color-gold);
+    background:
+      radial-gradient(circle at 78% 36%, rgba(22, 117, 209, 0.45), transparent 46%),
+      linear-gradient(135deg, #0b2a4a 0%, #05070a 80%);
+  }
+
+  .message__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .message__image--fallback {
+    background:
+      radial-gradient(circle at 76% 34%, rgba(22, 117, 209, 0.48) 0%, rgba(22, 117, 209, 0) 46%),
+      linear-gradient(135deg, #0b2a4a 0%, #05070a 82%);
+  }
+
+  .message__fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      #061a33 0%,
+      rgba(6, 26, 51, 0.9) 24%,
+      rgba(6, 26, 51, 0.3) 62%,
+      rgba(6, 26, 51, 0.04) 100%
+    );
   }
 
   .message__quote {
+    position: relative;
+    z-index: 1;
     margin: 0;
-    padding-left: var(--space-16);
-    border-left: 2px solid var(--color-gold);
-    color: var(--color-gold-light);
+    max-width: 23rem;
+    color: var(--color-white);
     font-family: var(--font-display);
     font-size: clamp(1.1rem, 1rem + 0.5vw, 1.4rem);
     font-style: italic;
     line-height: 1.4;
+    text-shadow:
+      0 1px 2px rgba(5, 7, 10, 0.68),
+      0 8px 20px rgba(5, 7, 10, 0.42);
   }
 
   .message__quote cite {
@@ -681,19 +940,7 @@ const errorMessage =
     font-size: var(--font-size-body-small);
     font-style: normal;
     font-weight: var(--font-weight-medium);
-  }
-
-  .message__cross {
-    position: absolute;
-    right: 4%;
-    top: 18%;
-    width: 5rem;
-    height: 9rem;
-    opacity: 0.12;
-    background:
-      linear-gradient(90deg, transparent 43%, var(--color-white) 43%, var(--color-white) 57%, transparent 57%),
-      linear-gradient(0deg, transparent 36%, var(--color-white) 36%, var(--color-white) 48%, transparent 48%);
-    pointer-events: none;
+    text-shadow: 0 1px 2px rgba(5, 7, 10, 0.65);
   }
 
   /* =====================================================================
@@ -702,6 +949,20 @@ const errorMessage =
   .sermon-content {
     padding-block: clamp(2rem, 3vw, 3rem);
     background-color: var(--color-white);
+  }
+
+  .sermon-content__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+    gap: clamp(2rem, 4vw, 4rem);
+  }
+
+  .sermon-content__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+    max-width: 48rem;
   }
 
   .sermon-content__heading {
@@ -793,6 +1054,253 @@ const errorMessage =
 
   .sermon-content__audio {
     width: 100%;
+  }
+
+  /* --- Notes card ------------------------------------------------------- */
+  .notes-card {
+    position: sticky;
+    top: 7rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+    padding: var(--space-24);
+    border: 1px solid rgba(11, 42, 74, 0.08);
+    border-radius: var(--radius-md);
+    background-color: #eef4fb;
+  }
+
+  .notes-card__preview {
+    display: block;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid rgba(11, 42, 74, 0.1);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+    cursor: pointer;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
+  }
+
+  .notes-card__preview:hover {
+    border-color: var(--color-gold);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .notes-card__preview img {
+    display: block;
+    width: 100%;
+    max-height: 14rem;
+    object-fit: contain;
+  }
+
+  .notes-card__icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background-color: var(--color-white-pure);
+    color: var(--color-gold-ink);
+  }
+
+  .notes-card__title {
+    margin: 0;
+    color: var(--sermon-ink);
+    font-size: 1.35rem;
+    font-weight: var(--font-weight-medium);
+  }
+
+  .notes-card__text {
+    margin: 0;
+    color: var(--sermon-ink);
+    font-size: var(--font-size-body-small);
+    line-height: 1.55;
+  }
+
+  .notes-card__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    width: 100%;
+    margin-top: var(--space-4);
+  }
+
+  .notes-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-8);
+    width: 100%;
+    padding: 0.65rem 1rem;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .notes-action--primary {
+    border: 1px solid var(--color-gold);
+    background-color: var(--color-gold);
+    color: var(--color-black);
+  }
+
+  .notes-action--primary:hover {
+    background-color: var(--color-gold-light);
+    border-color: var(--color-gold-light);
+  }
+
+  .notes-action--secondary {
+    border: 1px solid rgba(11, 42, 74, 0.2);
+    background-color: transparent;
+    color: var(--sermon-ink);
+  }
+
+  .notes-action--secondary:hover {
+    border-color: var(--color-gold-ink);
+    background-color: rgba(217, 164, 65, 0.08);
+  }
+
+  /* --- Notes modal ------------------------------------------------------ */
+  .notes-modal {
+    width: min(44rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white-pure);
+    color: var(--sermon-ink);
+    box-shadow: 0 24px 80px rgba(5, 7, 10, 0.42);
+  }
+
+  .notes-modal:not([open]) {
+    display: none;
+  }
+
+  .notes-modal::backdrop {
+    background-color: rgba(5, 7, 10, 0.72);
+    backdrop-filter: blur(4px);
+  }
+
+  .notes-modal__panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+  }
+
+  .notes-modal__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-16);
+    padding: var(--space-24);
+    background-color: #061a33;
+    color: var(--color-white);
+  }
+
+  .notes-modal__eyebrow {
+    display: block;
+    margin-bottom: var(--space-4);
+    color: var(--color-gold);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--letter-spacing-label);
+    text-transform: uppercase;
+  }
+
+  .notes-modal__title {
+    margin: 0;
+    color: var(--color-white);
+    font-size: clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.15;
+  }
+
+  .notes-modal__close {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--color-white);
+    cursor: pointer;
+  }
+
+  .notes-modal__close:hover {
+    border-color: var(--color-gold);
+    color: var(--color-gold);
+  }
+
+  .notes-modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+    padding: var(--space-24);
+    overflow: auto;
+    color: var(--sermon-ink);
+    font-size: var(--font-size-body);
+    line-height: 1.75;
+    white-space: pre-line;
+  }
+
+  .notes-modal__body p {
+    margin: 0;
+  }
+
+  .notes-modal__image {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid rgba(11, 42, 74, 0.1);
+    border-radius: var(--radius-md);
+  }
+
+  .notes-modal__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-12);
+    padding: var(--space-16) var(--space-24);
+    border-top: 1px solid rgba(11, 42, 74, 0.08);
+    background-color: #f7f9fc;
+  }
+
+  .notes-modal__download {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--color-gold);
+    border-radius: var(--radius-md);
+    background-color: var(--color-gold);
+    color: var(--color-black);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+  }
+
+  .notes-modal__download:hover {
+    background-color: var(--color-gold-light);
+    border-color: var(--color-gold-light);
+  }
+
+  .notes-modal__subtle {
+    padding: 0.65rem var(--space-8);
+    color: var(--sermon-ink);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
   }
 
   /* =====================================================================
@@ -887,11 +1395,25 @@ const errorMessage =
   @media (max-width: 1023px) {
     .message__card {
       grid-template-columns: 1fr;
-      gap: var(--space-24);
+    }
+
+    .message__media {
+      min-height: 15rem;
+      border-top: 2px solid var(--color-gold);
+      border-left: 0;
     }
 
     .message__quote {
       max-width: 40rem;
+    }
+
+    .sermon-content__layout {
+      grid-template-columns: 1fr;
+      gap: var(--space-24);
+    }
+
+    .notes-card {
+      position: static;
     }
 
     .related__grid {
@@ -917,6 +1439,15 @@ const errorMessage =
       width: 100%;
       flex-direction: column;
       align-items: stretch;
+    }
+
+    .notes-modal__header,
+    .notes-modal__body {
+      padding: var(--space-16);
+    }
+
+    .notes-modal__footer {
+      padding: var(--space-12) var(--space-16);
     }
 
     .related__grid {

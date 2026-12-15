@@ -5,7 +5,9 @@
  * never accepts HTML: every control produces structured values, and the same
  * `sermon-blocks` helpers validate the result before the page saves it.
  */
-import { useId, useState } from 'react';
+import { useId } from 'react';
+import type { NavIconName } from '../../../lib/navigation';
+import { NavIcon } from '../../../components/admin/NavIcon';
 import {
   emptySermonBlock,
   moveSermonBlock,
@@ -26,6 +28,15 @@ function blockLabel(type: SermonBlockType): string {
   return SERMON_BLOCK_TYPES.find((entry) => entry.value === type)?.label ?? type;
 }
 
+const BLOCK_ICONS: Record<SermonBlockType, NavIconName> = {
+  paragraph: 'file-text',
+  heading: 'book',
+  list: 'list',
+  quote: 'quote',
+  cta: 'arrow-right',
+  image: 'image',
+};
+
 export function SermonBlocksEditor({
   blocks,
   errors,
@@ -33,7 +44,6 @@ export function SermonBlocksEditor({
   onChange,
 }: SermonBlocksEditorProps) {
   const id = useId();
-  const [newType, setNewType] = useState<SermonBlockType>('paragraph');
 
   function replace(index: number, next: SermonBlock) {
     onChange(updateSermonBlock(blocks, index, next));
@@ -43,12 +53,35 @@ export function SermonBlocksEditor({
     <section className="form-section" aria-labelledby={`${id}-title`}>
       <div className="form-section__head">
         <h2 className="form-section__title" id={`${id}-title`}>
-          Contenido del mensaje
+          Contenido del sermón
         </h2>
         <p className="form-section__hint">
           Bloques estructurados que se publican en el detalle del sermón. No se
           admite HTML arbitrario.
         </p>
+      </div>
+
+      <div
+        className="blocks-editor__toolbar"
+        role="toolbar"
+        aria-label="Agregar bloque al contenido"
+      >
+        <span className="blocks-editor__toolbar-label">Agregar bloque</span>
+        <div className="blocks-editor__toolbar-actions">
+          {SERMON_BLOCK_TYPES.map((entry) => (
+            <button
+              key={entry.value}
+              type="button"
+              className="blocks-editor__toolbar-button"
+              title={entry.label}
+              aria-label={`Agregar ${entry.label}`}
+              onClick={() => onChange([...blocks, emptySermonBlock(entry.value)])}
+              disabled={disabled}
+            >
+              <NavIcon name={BLOCK_ICONS[entry.value]} />
+            </button>
+          ))}
+        </div>
       </div>
 
       {blocks.length === 0 ? (
@@ -339,34 +372,6 @@ export function SermonBlocksEditor({
         })}
       </ol>
 
-      <div className="blocks-editor__add">
-        <div className="field field--inline">
-          <label className="field__label sr-only" htmlFor={`${id}-new-type`}>
-            Tipo de bloque
-          </label>
-          <select
-            id={`${id}-new-type`}
-            className="field__input"
-            value={newType}
-            onChange={(event) => setNewType(event.target.value as SermonBlockType)}
-            disabled={disabled}
-          >
-            {SERMON_BLOCK_TYPES.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="button"
-          className="button button--quiet button--small"
-          onClick={() => onChange([...blocks, emptySermonBlock(newType)])}
-          disabled={disabled}
-        >
-          Agregar bloque
-        </button>
-      </div>
     </section>
   );
 }

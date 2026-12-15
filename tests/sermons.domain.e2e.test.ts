@@ -664,6 +664,38 @@ describe(
       }
     });
 
+    test('admin series filter returns only sermons in that series', async () => {
+      const app = makeApp();
+      try {
+        const cookie = await login(app, ADMIN_EMAIL);
+        const series = await createSeries(app, cookie, {
+          name: 'Filtro Serie Admin',
+        });
+        const inSeries = await createSermon(app, cookie, {
+          title: 'Sermón de la serie filtrada',
+          seriesId: series.id,
+        });
+        const other = await createSermon(app, cookie, {
+          title: 'Sermón fuera de la serie filtrada',
+          preacherName: 'Otro Predicador',
+        });
+
+        const res = await app.inject({
+          method: 'GET',
+          url: `${BASE}?series=${encodeURIComponent(String(series.id))}`,
+          ...authed(cookie),
+        });
+        assert.equal(res.statusCode, 200, res.body);
+        const ids = res
+          .json<{ data: Array<{ id: string }> }>()
+          .data.map((row) => row.id);
+        assert.ok(ids.includes(String(inSeries.id)), 'includes the linked sermon');
+        assert.ok(!ids.includes(String(other.id)), 'excludes unrelated sermons');
+      } finally {
+        await app.close();
+      }
+    });
+
     test('creating the same topic with different writing does not duplicate', async () => {
       const app = makeApp();
       try {

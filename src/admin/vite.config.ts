@@ -44,6 +44,12 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: false,
       },
+      // Public media files are served by the API under /media; proxying them
+      // keeps admin previews/thumbnails working in development.
+      '/media': {
+        target: apiTarget,
+        changeOrigin: false,
+      },
     },
   },
   build: {

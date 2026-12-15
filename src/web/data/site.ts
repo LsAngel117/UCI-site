@@ -258,6 +258,7 @@ export function mapSermon(dto: PublicSermonDto): Sermon {
       : undefined,
     notesAvailable: Boolean(dto.notesUrl || dto.notesContent),
     notesUrl: dto.notesUrl ?? undefined,
+    notesContent: dto.notesContent ?? undefined,
     scripture: dto.scriptureReference ?? '',
     scriptureReferences: dto.scriptureReference
       ? [dto.scriptureReference]
@@ -492,13 +493,11 @@ async function fetchSermonsSafe(
   }
 }
 
-/** Featured sermon, falling back to the most recent published sermon. */
+/** Latest published sermon (API sorted by sermonDate desc). */
 export async function getFeaturedSermon(): Promise<Sermon | null> {
-  const response = await fetchSermonsSafe(12);
+  const response = await fetchSermonsSafe(1);
   if (!response || response.data.length === 0) return null;
-
-  const featured = response.data.find((sermon) => sermon.featured);
-  return mapSermon(featured ?? response.data[0]!);
+  return mapSermon(response.data[0]!);
 }
 
 /** Published sermons, most recent first, for the archive preview (docs/04 §12). */
@@ -609,8 +608,7 @@ export async function getHomeData(from: Date = new Date()): Promise<HomeData> {
   const church = buildChurchProfile(settings);
   const schedules = buildServiceSchedules(settings);
   const sermonDtos = sermonResponse?.data ?? [];
-  const featuredSermonDto =
-    sermonDtos.find((sermon) => sermon.featured) ?? sermonDtos[0] ?? null;
+  const featuredSermonDto = sermonDtos[0] ?? null;
 
   const featuredStoryDto =
     stories?.data.find((story) => story.featured) ?? stories?.data[0] ?? null;

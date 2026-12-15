@@ -44,8 +44,13 @@ import {
 import { ConfirmDialog } from '../../../components/content/ConfirmDialog';
 import { Dialog } from '../../../components/content/Dialog';
 import { ErrorPanel, EmptyPanel, LoadingPanel } from '../../../components/content/States';
-import { StatusBadge } from '../../../components/content/StatusBadge';
-import { SermonForm, type SermonTaxonomy } from './SermonForm';
+import { NavIcon } from '../../../components/admin/NavIcon';
+import {
+  SermonForm,
+  type SermonEditorTab,
+  type SermonTaxonomy,
+} from './SermonForm';
+import { SermonEditorSidebar } from './SermonEditorSidebar';
 import { SermonRevisionsPanel } from './SermonRevisionsPanel';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'notfound';
@@ -65,6 +70,41 @@ interface ConflictState {
 }
 
 type ConfirmAction = 'publish' | 'archive';
+
+const BASIC_FIELDS: ReadonlyArray<keyof SermonFormValues> = [
+  'title',
+  'slug',
+  'description',
+  'preacherId',
+  'preacherName',
+  'seriesId',
+  'sermonDate',
+  'durationMinutes',
+  'featured',
+  'coverMediaId',
+];
+const CONTENT_FIELDS: ReadonlyArray<keyof SermonFormValues> = [
+  'blocks',
+  'scriptureReference',
+  'scriptureText',
+  'topicIds',
+];
+const RESOURCE_FIELDS: ReadonlyArray<keyof SermonFormValues> = [
+  'videoProvider',
+  'videoExternalId',
+  'videoUrl',
+  'audioUrl',
+];
+const SEO_FIELDS: ReadonlyArray<keyof SermonFormValues> = [
+  'seoTitle',
+  'seoDescription',
+  'seoCanonicalUrl',
+  'seoOgImageUrl',
+];
+const NOTES_FIELDS: ReadonlyArray<keyof SermonFormValues> = [
+  'notesContent',
+  'notesMediaId',
+];
 
 const EMPTY_TAXONOMY: SermonTaxonomy = {
   people: [],
@@ -109,6 +149,8 @@ export function SermonEditorPage() {
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<SermonEditorTab>('content');
+  const [backConfirmOpen, setBackConfirmOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleValue, setScheduleValue] = useState('');
   const [scheduleError, setScheduleError] = useState<string | null>(null);
@@ -221,6 +263,14 @@ export function SermonEditorPage() {
       if (anchor.getAttribute('target') === '_blank') return;
       const href = anchor.getAttribute('href');
       if (!href || href.startsWith('#')) return;
+      // The "Sermones" breadcrumb/sidebar link is the same destination as the
+      // header back button, so it uses the same discard/save dialog.
+      if (href === '/contenido/sermones') {
+        event.preventDefault();
+        event.stopPropagation();
+        setBackConfirmOpen(true);
+        return;
+      }
       const leave = window.confirm(
         'Tenés cambios sin guardar. ¿Querés salir sin guardar?',
       );
@@ -277,18 +327,37 @@ export function SermonEditorPage() {
     }
   }
 
-  async function handleSave(event?: FormEvent<HTMLFormElement>) {
-    event?.preventDefault();
-    if (!canSave || saving) return;
+  async function persistSermon(
+    options: { navigateToList?: boolean } = {},
+  ): Promise<boolean> {
+    if (!canSave || saving) return false;
 
     const nextErrors = validateSermonForm(values);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
+      const errorFields = Object.keys(nextErrors) as Array<keyof SermonFormValues>;
+      const hasBasicError = errorFields.some((field) =>
+        BASIC_FIELDS.includes(field),
+      );
+      if (!hasBasicError) {
+        const tabError: SermonEditorTab | null = errorFields.some((field) =>
+          CONTENT_FIELDS.includes(field),
+        )
+          ? 'content'
+          : errorFields.some((field) => RESOURCE_FIELDS.includes(field))
+            ? 'resources'
+            : errorFields.some((field) => SEO_FIELDS.includes(field))
+              ? 'seo'
+              : errorFields.some((field) => NOTES_FIELDS.includes(field))
+                ? 'notes'
+                : null;
+        if (tabError) setActiveTab(tabError);
+      }
       setNotice({
         tone: 'error',
         message: 'Revisá los campos marcados antes de guardar.',
       });
-      return;
+      return false;
     }
 
     setSaving(true);
@@ -298,27 +367,37 @@ export function SermonEditorPage() {
     try {
       if (isNew) {
         const created = await createSermon(formToCreateInput(values));
-        setNotice({
-          tone: 'success',
-          message: 'Sermón creado como borrador. Revisá el contenido y guardá los cambios.',
-        });
-        navigate(`/contenido/sermones/${created.id}`, {
-          replace: true,
-          state: { created: true } satisfies EditorLocationState,
-        });
-        return;
+        if (options.navigateToList) {
+          navigate('/contenido/sermones');
+        } else {
+          setNotice({
+            tone: 'success',
+            message:
+              'Sermón creado como borrador. Revisá el contenido y guardá los cambios.',
+          });
+          navigate(`/contenido/sermones/${created.id}`, {
+            replace: true,
+            state: { created: true } satisfies EditorLocationState,
+          });
+        }
+        return true;
       }
 
-      if (!sermon) return;
+      if (!sermon) return false;
       const updated = await updateSermon(
         sermon.id,
         formToUpdateInput(values, sermon.version),
       );
       applySermon(updated);
-      setNotice({
-        tone: 'success',
-        message: `Cambios guardados. Versión actual: ${updated.version}.`,
-      });
+      if (options.navigateToList) {
+        navigate('/contenido/sermones');
+      } else {
+        setNotice({
+          tone: 'success',
+          message: `Cambios guardados. Versión actual: ${updated.version}.`,
+        });
+      }
+      return true;
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 409) {
         if (reason.code === 'SLUG_TAKEN') {
@@ -345,9 +424,34 @@ export function SermonEditorPage() {
       } else {
         setNotice({ tone: 'error', message: describeError(reason) });
       }
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSave(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    await persistSermon();
+  }
+
+  function handleBack() {
+    if (!dirty) {
+      navigate('/contenido/sermones');
+      return;
+    }
+    setBackConfirmOpen(true);
+  }
+
+  function discardAndLeave() {
+    setBackConfirmOpen(false);
+    navigate('/contenido/sermones');
+  }
+
+  async function saveAndLeave() {
+    if (saving) return;
+    const saved = await persistSermon({ navigateToList: true });
+    if (!saved) setBackConfirmOpen(false);
   }
 
   async function reloadLatest() {
@@ -399,6 +503,15 @@ export function SermonEditorPage() {
     setScheduleError(null);
     setScheduleValue(toDateTimeLocalValue(sermon?.publishAt ?? null));
     setScheduleOpen(true);
+  }
+
+  function openSeoTab() {
+    setActiveTab('seo');
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById('sermon-editor-tabs')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   async function confirmSchedule() {
@@ -469,23 +582,82 @@ export function SermonEditorPage() {
     );
   }
 
-  const title = isNew ? 'Nuevo sermón' : sermon?.title ?? 'Editar sermón';
+  const title = isNew ? 'Nuevo sermón' : 'Editar Sermón';
+  const subtitle = isNew
+    ? 'Completá la información del sermón y guardá el borrador para empezar.'
+    : 'Actualiza la información del sermón y publica los cambios.';
+  const formId = 'sermon-editor-form';
 
   return (
-    <section className="page">
-      <header className="page__heading">
-        <p className="page__eyebrow">Contenido · Sermones</p>
-        <div className="page__title-row">
-          <h1 className="page__title">{title}</h1>
-          {sermon ? <StatusBadge status={sermon.status} /> : null}
-          {dirty ? <span className="badge badge--dirty">Cambios sin guardar</span> : null}
-          {readOnly ? <span className="badge badge--pending">Solo lectura</span> : null}
+    <section className="page sermon-editor-page">
+      <header className="sermon-editor-heading">
+        <div className="sermon-editor-heading__main">
+          <span className="sermon-editor-heading__icon" aria-hidden="true">
+            <NavIcon name="edit" />
+          </span>
+          <div>
+            <h1 className="sermon-editor-heading__title">{title}</h1>
+            <p className="sermon-editor-heading__lede">{subtitle}</p>
+            {dirty || readOnly ? (
+              <div className="sermon-editor-heading__badges">
+                {dirty ? (
+                  <span className="badge badge--dirty">Cambios sin guardar</span>
+                ) : null}
+                {readOnly ? (
+                  <span className="badge badge--pending">Solo lectura</span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </div>
-        <p className="page__lede">
-          {isNew
-            ? 'El sermón se crea como borrador. Las acciones de publicación aparecen después del primer guardado.'
-            : `Slug público: /sermones/${sermon?.slug ?? ''}. Versión ${sermon?.version ?? '—'}.`}
-        </p>
+        <div className="sermon-editor-heading__actions">
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={handleBack}
+            disabled={saving}
+          >
+            <NavIcon name="arrow-left" className="sermon-header-button__icon" />
+            Volver al listado
+          </button>
+          {sermon ? (
+            <Link
+              className="button button--quiet"
+              to={`/contenido/sermones/${sermon.id}/preview`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <NavIcon name="eye" className="sermon-header-button__icon" />
+              Vista previa
+            </Link>
+          ) : null}
+          {!readOnly && canSave ? (
+            <>
+              <button
+                type="submit"
+                form={formId}
+                className="button button--quiet"
+                disabled={saving}
+              >
+                <NavIcon name="save" className="sermon-header-button__icon" />
+                Guardar borrador
+              </button>
+              <button
+                type="submit"
+                form={formId}
+                className="button button--primary"
+                disabled={saving}
+              >
+                <NavIcon name="check" className="sermon-header-button__icon" />
+                {saving
+                  ? 'Guardando…'
+                  : isNew
+                    ? 'Crear sermón'
+                    : 'Actualizar sermón'}
+              </button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       {notice ? (
@@ -527,126 +699,50 @@ export function SermonEditorPage() {
         </ErrorPanel>
       ) : null}
 
-      {sermon ? (
-        <div className="editor-meta">
-          <div>
-            <span className="editor-meta__label">Estado</span>
-            <StatusBadge status={sermon.status} />
-          </div>
-          <div>
-            <span className="editor-meta__label">Versión</span>
-            <span>{sermon.version}</span>
-          </div>
-          <div>
-            <span className="editor-meta__label">Publicado</span>
-            <span>{formatInstant(sermon.publishedAt)}</span>
-          </div>
-          <div>
-            <span className="editor-meta__label">Programado</span>
-            <span>{formatInstant(sermon.publishAt)}</span>
-          </div>
-          <div>
-            <span className="editor-meta__label">Actualizado</span>
-            <span>{formatInstant(sermon.updatedAt)}</span>
-          </div>
-        </div>
-      ) : null}
+      <div className="sermon-editor-grid">
+        <form
+          className="sermon-editor-main"
+          id={formId}
+          onSubmit={handleSave}
+          noValidate
+        >
+          <SermonForm
+            values={values}
+            errors={errors}
+            taxonomy={taxonomy}
+            disabled={saving || readOnly}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            onChange={changeField}
+            onRetryTaxonomy={() => setTaxonomyKey((key) => key + 1)}
+            onCreateTopic={createTopicInline}
+            creatingTopic={creatingTopic}
+            topicCreateError={topicError}
+          />
+        </form>
 
-      {sermon && actions.length > 0 ? (
-        <section className="publish-bar" aria-labelledby="publish-bar-title">
-          <div>
-            <h2 className="publish-bar__title" id="publish-bar-title">
-              Publicación
-            </h2>
-            <p className="publish-bar__hint">
-              {dirty
-                ? 'Tenés cambios sin guardar. Guardá antes de publicar, programar o archivar.'
-                : 'Estas acciones cambian el estado editorial de inmediato.'}
-            </p>
-          </div>
-          <div className="row-actions">
-            {actions.includes('publish') ? (
-              <button
-                type="button"
-                className="button button--primary button--small"
-                onClick={() => {
-                  setActionError(null);
-                  setConfirmAction('publish');
-                }}
-                disabled={lifecycleLocked}
-              >
-                Publicar
-              </button>
-            ) : null}
-            {actions.includes('schedule') ? (
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                onClick={openSchedule}
-                disabled={lifecycleLocked}
-              >
-                Programar
-              </button>
-            ) : null}
-            {actions.includes('archive') ? (
-              <button
-                type="button"
-                className="button button--danger button--small"
-                onClick={() => {
-                  setActionError(null);
-                  setConfirmAction('archive');
-                }}
-                disabled={lifecycleLocked}
-              >
-                Archivar
-              </button>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
-      <form className="editor" onSubmit={handleSave} noValidate>
-        <SermonForm
+        <SermonEditorSidebar
+          sermon={sermon}
           values={values}
-          errors={errors}
-          taxonomy={taxonomy}
+          dirty={dirty}
           disabled={saving || readOnly}
-          onChange={changeField}
-          onRetryTaxonomy={() => setTaxonomyKey((key) => key + 1)}
-          onCreateTopic={createTopicInline}
-          creatingTopic={creatingTopic}
-          topicCreateError={topicError}
+          lifecycleLocked={lifecycleLocked}
+          actions={actions}
+          permissions={permissions}
+          onFeaturedChange={(value) => changeField('featured', value)}
+          onCoverChange={(value) => changeField('coverMediaId', value)}
+          onOpenSchedule={openSchedule}
+          onPublish={() => {
+            setActionError(null);
+            setConfirmAction('publish');
+          }}
+          onArchive={() => {
+            setActionError(null);
+            setConfirmAction('archive');
+          }}
+          onEditSeo={openSeoTab}
         />
-
-        {!readOnly ? (
-          <div className="editor-actions">
-            <button
-              type="submit"
-              className="button button--primary"
-              disabled={saving || !canSave}
-            >
-              {saving
-                ? 'Guardando…'
-                : isNew || sermon?.status === 'draft'
-                  ? 'Guardar borrador'
-                  : 'Guardar cambios'}
-            </button>
-            <Link className="button button--quiet" to="/contenido/sermones">
-              Volver al listado
-            </Link>
-            {sermon ? (
-              <Link
-                className="button button--quiet"
-                to={`/contenido/sermones/${sermon.id}/preview`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Vista previa
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-      </form>
+      </div>
 
       {sermon ? (
         <SermonRevisionsPanel
@@ -763,6 +859,54 @@ export function SermonEditorPage() {
             </p>
           ) : null}
         </div>
+      </Dialog>
+
+      <Dialog
+        open={backConfirmOpen}
+        title="Hay cambios sin guardar"
+        description="¿Querés descartarlos o guardarlos antes de volver al listado?"
+        onClose={() => {
+          if (!saving) setBackConfirmOpen(false);
+        }}
+        footer={
+          <>
+            <button
+              type="button"
+              className="button button--quiet"
+              onClick={() => setBackConfirmOpen(false)}
+              disabled={saving}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="button button--danger"
+              onClick={discardAndLeave}
+              disabled={saving}
+            >
+              Descartar y salir
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => {
+                void saveAndLeave();
+              }}
+              disabled={saving}
+            >
+              {saving
+                ? 'Guardando…'
+                : isNew || sermon?.status === 'draft'
+                  ? 'Guardar borrador y salir'
+                  : 'Guardar cambios y salir'}
+            </button>
+          </>
+        }
+      >
+        <p>
+          Si salís sin guardar, se pierden los cambios que hiciste en este
+          sermón. Podés guardarlos y volver al listado en un solo paso.
+        </p>
       </Dialog>
 
       <ConfirmDialog

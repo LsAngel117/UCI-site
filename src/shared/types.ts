@@ -186,6 +186,7 @@ export interface Sermon {
   audio?: ExternalMedia;
   notesAvailable: boolean;
   notesUrl?: string;
+  notesContent?: string;
   scripture: string;
   scriptureReferences: string[];
   durationMinutes?: number;

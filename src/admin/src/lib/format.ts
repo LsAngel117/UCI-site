@@ -60,3 +60,50 @@ export function formatDuration(minutes: number | null): string {
   const rest = minutes % 60;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
+
+const SHORT_MONTHS = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+] as const;
+
+function shortDateLabel(date: Date): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${day} ${SHORT_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+const shortTimeFormatter = new Intl.DateTimeFormat('es-AR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/** Compact calendar-day label for dense tables (`30 sep 2026`). */
+export function formatShortDate(iso: string | null): string {
+  if (!iso) return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!match) return '—';
+  const [, year, month, day] = match;
+  const date = new Date(`${year}-${month}-${day}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return '—';
+  return shortDateLabel(date);
+}
+
+/** Compact date + time for dense tables (`30 sep 2026, 09:15 a. m.`). */
+export function formatShortInstant(iso: string | null): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  // Normalize Intl's narrow no-break space so labels copy and test consistently.
+  const time = shortTimeFormatter.format(date).replace(/[\u00a0\u202f]/g, ' ');
+  return `${shortDateLabel(date)}, ${time}`;
+}

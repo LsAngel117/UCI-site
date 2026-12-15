@@ -841,6 +841,9 @@ export async function listSermons(
     where.status = query.status;
   }
   if (query.author) where.createdById = query.author;
+  if (typeof query.series === 'string' && query.series.trim().length > 0) {
+    where.seriesId = query.series.trim();
+  }
 
   // Preacher and free-text search are independent filters; combine them with
   // AND so `?search=fe&preacher=ana` means "both", not "either".

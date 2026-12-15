@@ -1124,6 +1124,8 @@ export interface SermonListFilters {
   status?: ContentStatus;
   /** Filter by the author (createdBy) user id. */
   author?: string;
+  /** Filter by the sermon series id. */
+  series?: string;
   /** Case-insensitive match on the preacher name. */
   preacher?: string;
   /**

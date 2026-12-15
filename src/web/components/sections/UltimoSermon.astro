@@ -19,6 +19,7 @@ import MediaPlaceholder from '../ui/MediaPlaceholder.astro';
 import { isLocalAsset, isRemoteAsset } from '../ui/media-source';
 import Section from '../ui/Section.astro';
 import SectionLabel from '../ui/SectionLabel.astro';
+import SermonNotesModal from '../content/SermonNotesModal.astro';
 import type { Sermon } from '@shared/types';
 
 interface Props {
@@ -68,8 +69,8 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
                 <Button href={sermonHref} variant="primary" arrow>
                   {section.primaryCtaLabel}
                 </Button>
-                {sermon.notesAvailable && sermon.notesUrl && (
-                  <Button href={sermon.notesUrl} variant="secondary" external>
+                {sermon.notesAvailable && (sermon.notesUrl || sermon.notesContent) && (
+                  <Button class="js-notes-open" type="button" variant="secondary" icon="file">
                     {section.secondaryCtaLabel}
                   </Button>
                 )}
@@ -97,7 +98,7 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
             <Image
               class="sermon__image"
               src={sermon.imageUrl}
-              alt={`Predicador: ${sermon.preacher.displayName}`}
+              alt=""
               width={900}
               height={675}
               widths={[420, 640, 900]}
@@ -109,23 +110,33 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
             <img
               class="sermon__image"
               src={sermon.imageUrl}
-              alt={`Predicador: ${sermon.preacher.displayName}`}
+              alt=""
               loading="lazy"
               decoding="async"
             />
           ) : (
             <MediaPlaceholder
               class="sermon__image"
-              label="Predicador del último sermón"
+              label="Portada del último sermón"
               aspect="4 / 3"
               asset="sermon-featured-preacher.jpg"
             />
           )
         }
+        <div class="sermon__fade" aria-hidden="true"></div>
       </div>
     </div>
   </Container>
 </Section>
+
+{sermon && (sermon.notesUrl || sermon.notesContent) && (
+  <SermonNotesModal
+    title={sermon.title}
+    slug={sermon.slug}
+    notesUrl={sermon.notesUrl}
+    notesContent={sermon.notesContent}
+  />
+)}
 
 <style>
   :global(.sermon) {
@@ -142,18 +153,17 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
   }
 
   .sermon__inner {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-    align-items: center;
-    gap: var(--space-64);
+    display: block;
   }
 
   .sermon__content {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-16);
+    max-width: min(35rem, calc(50vw - var(--container-padding-inline) - 2rem));
   }
 
   .sermon__title {
@@ -197,39 +207,48 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
   }
 
   .sermon__visual {
-    position: relative;
-    width: 100%;
-    max-width: 32rem;
-    justify-self: end;
-  }
-
-  .sermon__visual::before {
-    content: '';
     position: absolute;
-    inset: -12% -10% -12% -8%;
-    background: var(--gradient-blue-glow);
-    opacity: 0.55;
-    pointer-events: none;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 50%;
+    overflow: hidden;
+    z-index: 0;
+    background: #07182b;
   }
 
   .sermon__image {
-    position: relative;
+    position: absolute;
+    inset: 0;
     width: 100%;
-    aspect-ratio: 4 / 3;
+    height: 100%;
     object-fit: cover;
-    object-position: center 30%;
-    border-radius: var(--radius-md);
+    object-position: center 42%;
+  }
+
+  .sermon__fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      #07182b 0%,
+      rgba(7, 24, 43, 0.86) 22%,
+      rgba(7, 24, 43, 0.24) 65%,
+      rgba(7, 24, 43, 0.02) 100%
+    );
+    pointer-events: none;
   }
 
   @media (max-width: 1023px) {
-    .sermon__inner {
-      grid-template-columns: 1fr;
-      gap: var(--space-40);
+    .sermon__content {
+      max-width: 42rem;
     }
 
     .sermon__visual {
-      max-width: 26rem;
-      justify-self: start;
+      position: relative;
+      width: 100%;
+      height: 18rem;
+      margin-top: var(--space-24);
     }
   }
 

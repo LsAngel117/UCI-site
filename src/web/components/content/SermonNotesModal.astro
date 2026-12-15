@@ -1,0 +1,291 @@
+---
+/**
+ * SermonNotesModal — shared notes dialog for the latest-sermon blocks.
+ *
+ * The trigger is any element with the `js-notes-open` class. The dialog shows
+ * the notes image delivered by the CMS when present, plain-text notes when
+ * present, and offers a download in either case.
+ */
+import { Download, X } from '@lucide/astro';
+
+interface Props {
+  title: string;
+  slug: string;
+  notesUrl?: string | null;
+  notesContent?: string | null;
+}
+
+const { title, slug, notesUrl = null, notesContent = null } = Astro.props;
+const paragraphs = notesContent
+  ? notesContent
+      .split(/\n{2,}/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean)
+  : [];
+const extension =
+  notesUrl?.match(/\.(png|jpe?g|webp|gif)(?:\?|$)/i)?.[1]?.toLowerCase() ??
+  'jpg';
+const downloadName = `notas-${slug}.${extension}`;
+const hasNotes = Boolean(notesUrl || notesContent);
+---
+
+{
+  hasNotes && (
+    <dialog
+      id="sermon-notes-modal"
+      class="notes-modal"
+      aria-labelledby="sermon-notes-modal-title"
+      data-notes-filename={`notas-${slug}.txt`}
+    >
+      <div class="notes-modal__panel">
+        <header class="notes-modal__header">
+          <div>
+            <span class="notes-modal__eyebrow">Notas del mensaje</span>
+            <h2 id="sermon-notes-modal-title" class="notes-modal__title font-display">
+              {title}
+            </h2>
+          </div>
+          <button
+            class="notes-modal__close"
+            type="button"
+            data-notes-close
+            aria-label="Cerrar notas"
+          >
+            <X size={20} stroke-width={1.8} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div class="notes-modal__body" data-notes-body>
+          {notesUrl && (
+            <img
+              class="notes-modal__image"
+              src={notesUrl}
+              alt={`Notas del sermón: ${title}`}
+              loading="lazy"
+              decoding="async"
+            />
+          )}
+          {paragraphs.length > 0
+            ? paragraphs.map((paragraph) => <p>{paragraph}</p>)
+            : notesUrl
+              ? null
+              : (
+                  <p>
+                    Las notas de este mensaje están disponibles para descargar.
+                  </p>
+                )}
+        </div>
+
+        <footer class="notes-modal__footer">
+          {notesUrl ? (
+            <a class="notes-modal__download" href={notesUrl} download={downloadName}>
+              <Download size={16} stroke-width={1.7} aria-hidden="true" />
+              Descargar notas
+            </a>
+          ) : (
+            <button class="notes-modal__download" type="button" data-notes-download>
+              <Download size={16} stroke-width={1.7} aria-hidden="true" />
+              Descargar notas
+            </button>
+          )}
+          <button class="notes-modal__subtle" type="button" data-notes-close>
+            Cerrar
+          </button>
+        </footer>
+      </div>
+    </dialog>
+  )
+}
+
+<script is:inline nonce={Astro.locals.cspNonce}>
+  (() => {
+    const modal = document.getElementById('sermon-notes-modal');
+    if (!(modal instanceof HTMLDialogElement)) return;
+
+    const body = modal.querySelector('[data-notes-body]');
+    const titleElement = modal.querySelector('#sermon-notes-modal-title');
+    const title = titleElement?.textContent?.trim() || 'Notas del mensaje';
+
+    document.querySelectorAll('.js-notes-open').forEach((button) => {
+      button.addEventListener('click', () => modal.showModal());
+    });
+
+    modal.querySelectorAll('[data-notes-close]').forEach((button) => {
+      button.addEventListener('click', () => modal.close());
+    });
+
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) modal.close();
+    });
+
+    const download = () => {
+      const filename =
+        modal.getAttribute('data-notes-filename') || 'notas-sermon.txt';
+      const text = body instanceof HTMLElement ? body.innerText.trim() : '';
+      const blob = new Blob([`${title}\n\n${text}\n`], {
+        type: 'text/plain;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    };
+
+    document.querySelectorAll('[data-notes-download]').forEach((button) => {
+      button.addEventListener('click', download);
+    });
+  })();
+</script>
+
+<style>
+  .notes-modal {
+    width: min(44rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white-pure);
+    color: var(--color-navy-ink);
+    box-shadow: 0 24px 80px rgba(5, 7, 10, 0.42);
+  }
+
+  .notes-modal:not([open]) {
+    display: none;
+  }
+
+  .notes-modal::backdrop {
+    background-color: rgba(5, 7, 10, 0.72);
+    backdrop-filter: blur(4px);
+  }
+
+  .notes-modal__panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+  }
+
+  .notes-modal__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-16);
+    padding: var(--space-24);
+    background-color: #061a33;
+    color: var(--color-white);
+  }
+
+  .notes-modal__eyebrow {
+    display: block;
+    margin-bottom: var(--space-4);
+    color: var(--color-gold);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--letter-spacing-label);
+    text-transform: uppercase;
+  }
+
+  .notes-modal__title {
+    margin: 0;
+    color: var(--color-white);
+    font-size: clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.15;
+  }
+
+  .notes-modal__close {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--color-white);
+    cursor: pointer;
+  }
+
+  .notes-modal__close:hover {
+    border-color: var(--color-gold);
+    color: var(--color-gold);
+  }
+
+  .notes-modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+    padding: var(--space-24);
+    overflow: auto;
+    color: var(--color-navy-ink);
+    font-size: var(--font-size-body);
+    line-height: 1.75;
+    white-space: pre-line;
+  }
+
+  .notes-modal__body p {
+    margin: 0;
+  }
+
+  .notes-modal__image {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid rgba(11, 42, 74, 0.1);
+    border-radius: var(--radius-md);
+  }
+
+  .notes-modal__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-12);
+    padding: var(--space-16) var(--space-24);
+    border-top: 1px solid rgba(11, 42, 74, 0.08);
+    background-color: #f7f9fc;
+  }
+
+  .notes-modal__download {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--color-gold);
+    border-radius: var(--radius-md);
+    background-color: var(--color-gold);
+    color: var(--color-black);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+  }
+
+  .notes-modal__download:hover {
+    background-color: var(--color-gold-light);
+    border-color: var(--color-gold-light);
+  }
+
+  .notes-modal__subtle {
+    padding: 0.65rem var(--space-8);
+    color: var(--color-navy-ink);
+    font-size: var(--font-size-body-small);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+  }
+
+  @media (max-width: 767px) {
+    .notes-modal__header,
+    .notes-modal__body {
+      padding: var(--space-16);
+    }
+
+    .notes-modal__footer {
+      padding: var(--space-12) var(--space-16);
+    }
+  }
+</style>

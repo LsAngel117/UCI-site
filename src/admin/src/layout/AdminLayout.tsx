@@ -205,19 +205,32 @@ export function AdminLayout() {
         </nav>
 
         <div className="sidebar__footer">
-          <span className="sidebar__footer-name">Iglesia UCI</span>
-          <span className="sidebar__footer-detail">
-            Unidad Cristiana de Intercesión
-          </span>
           <a
             className="sidebar__site-link"
             href={siteUrl}
             target={isExternalSite ? '_blank' : undefined}
             rel={isExternalSite ? 'noopener noreferrer' : undefined}
           >
+            <span className="sidebar__status-dot" aria-hidden="true" />
             <span className="nav__label">Sitio en línea</span>
-            <NavIcon name="external" className="nav__icon nav__icon--small" />
+            <NavIcon
+              name="external"
+              className="nav__icon nav__icon--small sidebar__site-external"
+            />
           </a>
+          <svg
+            className="sidebar__curve"
+            viewBox="0 0 240 30"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 28 C 72 26, 164 20, 240 0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+          </svg>
         </div>
       </aside>
 

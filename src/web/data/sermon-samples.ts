@@ -61,8 +61,37 @@ function makeSermon(input: SampleInput): PublicSermonDto {
     coverImageAlt: null,
     video: null,
     audioUrl: null,
-    notesContent: null,
-    content: null,
+    notesContent: `1. La fe no es solo una idea: se hace visible en la manera en que vivimos y servimos.
+2. Dios nos llama a confiar en Él en cada circunstancia, incluso cuando no entendemos el camino.
+3. La comunidad de fe nos ayuda a permanecer firmes y a recordar las promesas de Dios.
+
+Aplicación personal: identifica un paso concreto de obediencia para esta semana y compártelo con alguien de confianza.`,
+    content: [
+      { type: 'paragraph', text: input.description },
+      {
+        type: 'heading',
+        level: 3,
+        text: 'Una fe que se demuestra',
+      },
+      {
+        type: 'paragraph',
+        text: 'La Palabra de Dios nos invita a vivir una fe activa, una fe que se apoya en Sus promesas y se expresa en amor, servicio y perseverancia.',
+      },
+      {
+        type: 'list',
+        ordered: false,
+        items: [
+          'Escucha y medita la Palabra cada día.',
+          'Confía en Dios en medio de la prueba.',
+          'Sirve a tu comunidad con amor práctico.',
+        ],
+      },
+      {
+        type: 'quote',
+        text: input.scriptureText,
+        cite: input.scriptureReference,
+      },
+    ],
     notesUrl: null,
     durationMinutes: input.durationMinutes,
     featured: input.featured ?? false,

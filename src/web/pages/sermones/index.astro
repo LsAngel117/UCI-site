@@ -20,26 +20,36 @@ import {
   CalendarDays,
   ChevronDown,
   Image as ImageIcon,
-  Mic,
   Play,
   Search,
   UserRound,
 } from '@lucide/astro';
 import { Image } from 'astro:assets';
 import { getChurchProfile, getNavigation } from '../../data/site';
+import { getSermonsArchive } from '../../data/content';
+import { formatStoryDate } from '../../lib/format';
 import { buildStaticPageJsonLd } from '../../lib/seo';
 import ContentLayout from '../../layouts/ContentLayout.astro';
 import Button from '../../components/ui/Button.astro';
 import Container from '../../components/ui/Container.astro';
 import SectionLabel from '../../components/ui/SectionLabel.astro';
+import SermonNotesModal from '../../components/content/SermonNotesModal.astro';
 
 import heroImage from '../../assets/home/hero-worship.png';
 import ctaImage from '../../assets/sermones/la-palabra-sigue-fondo.webp';
 
-const [church, navigation] = await Promise.all([
+const [church, navigation, latestResult] = await Promise.all([
   getChurchProfile(),
   getNavigation(),
+  getSermonsArchive({
+    page: 1,
+    limit: 1,
+    sort: 'sermonDate',
+    order: 'desc',
+  }),
 ]);
+
+const cmsLatest = latestResult.status === 'ok' ? latestResult.data[0] : null;
 
 const title = 'Sermones | Iglesia UCI';
 const description =
@@ -52,7 +62,7 @@ const jsonLd = buildStaticPageJsonLd({
   siteUrl,
 });
 
-const latestSermon = {
+const fallbackLatestSermon = {
   title: 'De la sombra a la gloria',
   slug: 'de-la-sombra-a-la-gloria',
   scripture: 'Juan 11:4',
@@ -60,7 +70,33 @@ const latestSermon = {
   date: '31 AGO 2026',
   description:
     'Un mensaje poderoso sobre la esperanza de Cristo, que nos llama a salir de la oscuridad y caminar en Su luz.',
+  coverImageUrl: null as string | null,
+  coverImageAlt: null as string | null,
+  notesUrl: null as string | null,
+  notesContent: null as string | null,
 };
+
+const latestSermon = cmsLatest
+  ? {
+      title: cmsLatest.title,
+      slug: cmsLatest.slug,
+      scripture: cmsLatest.scriptureReference ?? '',
+      preacher:
+        cmsLatest.preacher?.displayName ??
+        cmsLatest.preacherName ??
+        'Predicador por confirmar',
+      date:
+        formatStoryDate(cmsLatest.sermonDate ?? cmsLatest.publishedAt)
+          ?.toUpperCase()
+          .replace('.', '') ?? '',
+      description: cmsLatest.description ?? '',
+      coverImageUrl: cmsLatest.coverImageUrl,
+      coverImageAlt: cmsLatest.coverImageAlt,
+      notesUrl: cmsLatest.notesUrl,
+      notesContent: cmsLatest.notesContent,
+    }
+  : fallbackLatestSermon;
+const latestHasNotes = Boolean(latestSermon.notesUrl || latestSermon.notesContent);
 
 const sermons = [
   {
@@ -182,27 +218,34 @@ const sermons = [
             <SectionLabel accent="gold" withRule>Último sermón</SectionLabel>
 
             <h2 id="ultimo-title" class="ultimo__title font-display">
-              <span>De la sombra</span>{' '}
-              <span class="ultimo__title-accent">A la gloria</span>
+              {latestSermon.title}
             </h2>
 
-            <p class="ultimo__scripture">
-              <BookOpen size={17} stroke-width={1.6} aria-hidden="true" />
-              {latestSermon.scripture}
-            </p>
+            {latestSermon.scripture && (
+              <p class="ultimo__scripture">
+                <BookOpen size={17} stroke-width={1.6} aria-hidden="true" />
+                {latestSermon.scripture}
+              </p>
+            )}
 
-            <p class="ultimo__text">{latestSermon.description}</p>
+            {latestSermon.description && (
+              <p class="ultimo__text">{latestSermon.description}</p>
+            )}
 
             <div class="ultimo__meta">
               <span>
                 <UserRound size={16} stroke-width={1.6} aria-hidden="true" />
                 {latestSermon.preacher}
               </span>
-              <span class="ultimo__divider" aria-hidden="true"></span>
-              <span>
-                <CalendarDays size={16} stroke-width={1.6} aria-hidden="true" />
-                {latestSermon.date}
-              </span>
+              {latestSermon.date && (
+                <>
+                  <span class="ultimo__divider" aria-hidden="true"></span>
+                  <span>
+                    <CalendarDays size={16} stroke-width={1.6} aria-hidden="true" />
+                    {latestSermon.date}
+                  </span>
+                </>
+              )}
             </div>
 
             <div class="ultimo__actions">
@@ -213,86 +256,46 @@ const sermons = [
               >
                 Ver sermón
               </Button>
-              <Button
-                href={`/sermones/${latestSermon.slug}#notas`}
-                variant="secondary"
-                icon="file"
-              >
-                Ver notas
-              </Button>
+              {latestHasNotes && (
+                <Button
+                  class="js-notes-open"
+                  type="button"
+                  variant="secondary"
+                  icon="file"
+                >
+                  Ver notas
+                </Button>
+              )}
             </div>
           </div>
 
-          <div class="ultimo__media">
-            <div class="ultimo__portrait" aria-hidden="true">
-              <span class="ultimo__portrait-halo"></span>
-              <UserRound
-                class="ultimo__portrait-icon"
-                size={132}
-                stroke-width={0.7}
-              />
-              <Mic
-                class="ultimo__portrait-mic"
-                size={38}
-                stroke-width={1.2}
-              />
-              <span class="ultimo__pending">Imagen pendiente</span>
-            </div>
-
-            <blockquote class="ultimo__quote ultimo__quote--top">
-              <span>Su presencia</span>
-              <span>vale más que</span>
-              <span>cualquier tradición.</span>
-            </blockquote>
-
-            <svg
-              class="ultimo__arrow ultimo__arrow--top"
-              viewBox="0 0 132 76"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M124 14C94 8 58 12 23 40"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-              <path
-                d="M23 40L34 24M23 40L42 44"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-            </svg>
-
-            <blockquote class="ultimo__quote ultimo__quote--bottom">
-              <span>La puedes</span>
-              <span>no anunciar tu final.</span>
-            </blockquote>
-
-            <svg
-              class="ultimo__arrow ultimo__arrow--bottom"
-              viewBox="0 0 132 76"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M8 58C32 24 68 8 116 22"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-              <path
-                d="M116 22L103 18M116 22L109 35"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-              />
-            </svg>
-          </div>
         </div>
       </Container>
+
+      <div class="ultimo__media">
+        {latestSermon.coverImageUrl ? (
+          <img
+            class="ultimo__image"
+            src={latestSermon.coverImageUrl}
+            alt={latestSermon.coverImageAlt ?? ''}
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <div class="ultimo__image ultimo__image--fallback" aria-hidden="true"></div>
+        )}
+        <div class="ultimo__fade" aria-hidden="true"></div>
+      </div>
     </section>
+
+    {latestHasNotes && (
+      <SermonNotesModal
+        title={latestSermon.title}
+        slug={latestSermon.slug}
+        notesUrl={latestSermon.notesUrl}
+        notesContent={latestSermon.notesContent}
+      />
+    )}
 
     {/* =================================================================
         Archive
@@ -800,10 +803,8 @@ const sermons = [
 
   .ultimo__grid {
     position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
-    align-items: center;
-    gap: clamp(2rem, 4vw, 4rem);
+    z-index: 1;
+    display: block;
   }
 
   .ultimo__copy {
@@ -811,7 +812,7 @@ const sermons = [
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-12);
-    max-width: 35rem;
+    max-width: min(35rem, calc(50vw - var(--container-padding-inline) - 2rem));
   }
 
   .ultimo__title {
@@ -878,8 +879,42 @@ const sermons = [
   }
 
   .ultimo__media {
-    position: relative;
-    min-height: clamp(17rem, 23vw, 21rem);
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 50%;
+    overflow: hidden;
+    z-index: 0;
+    background-color: #07182b;
+  }
+
+  .ultimo__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .ultimo__image--fallback {
+    background:
+      radial-gradient(circle at 72% 34%, rgba(22, 117, 209, 0.42) 0%, rgba(22, 117, 209, 0) 48%),
+      linear-gradient(135deg, #0b2a4a 0%, #05070a 82%);
+  }
+
+  .ultimo__fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      #07182b 0%,
+      rgba(7, 24, 43, 0.86) 20%,
+      rgba(7, 24, 43, 0.22) 63%,
+      rgba(7, 24, 43, 0.02) 100%
+    );
+    pointer-events: none;
   }
 
   .ultimo__portrait {
@@ -1654,11 +1689,10 @@ const sermons = [
     }
 
     .ultimo__media {
-      min-height: 23rem;
-    }
-
-    .ultimo__portrait {
-      width: 58%;
+      position: relative;
+      width: 100%;
+      height: 18rem;
+      margin-top: var(--space-24);
     }
 
     .explora__toolbar {

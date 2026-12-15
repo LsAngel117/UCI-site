@@ -41,7 +41,20 @@ export type NavIconName =
   | 'clock'
   | 'activity'
   | 'edit'
-  | 'arrow-right';
+  | 'arrow-right'
+  | 'eye'
+  | 'check-circle'
+  | 'more-vertical'
+  | 'refresh'
+  | 'chevron-down'
+  | 'archive'
+  | 'star'
+  | 'link'
+  | 'tag'
+  | 'save'
+  | 'check'
+  | 'arrow-left'
+  | 'x';
 
 export interface NavItem {
   /** Panel-relative path, e.g. `/contenido/sermones`. */
