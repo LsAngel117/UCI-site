@@ -278,6 +278,7 @@ const sermons = [
             class="ultimo__image"
             src={latestSermon.coverImageUrl}
             alt={latestSermon.coverImageAlt ?? ''}
+            aria-hidden={latestSermon.coverImageAlt ? undefined : 'true'}
             loading="lazy"
             decoding="async"
           />

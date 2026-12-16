@@ -2,15 +2,14 @@
 /**
  * Generosidad — "Una iglesia generosa" (docs/04 §16, docs/03 §22).
  *
- * The approved mockup turns this into a vivid blue card beside the stories
- * card, so the component renders only the card and the homepage owns the
- * mosaic row (see `pages/index.astro`).
+ * The approved mockup turns this into a vivid blue panel beside the stories
+ * panel; the homepage owns the full-width row (see `pages/index.astro`).
  *
  * Giving honesty rule (docs/04 §16.4, §24): the website must not invent a
  * giving mechanism. When `url` is null the CTA is replaced by an informative
  * state instead of a broken or fake link.
  */
-import { Heart } from '@lucide/astro';
+import { HeartHandshake } from '@lucide/astro';
 import { getGivingConfig } from '../../data/site';
 import Button from '../ui/Button.astro';
 import type { GivingConfig } from '@shared/types';
@@ -27,16 +26,16 @@ const hasGivingUrl = typeof giving.url === 'string' && giving.url.length > 0;
 ---
 
 <aside class="generosidad" aria-labelledby="generosidad-heading">
-  <span class="generosidad__icon" aria-hidden="true">
-    <Heart size={26} stroke-width={1.75} />
-  </span>
-
-  <div class="generosidad__content">
+  <div class="generosidad__head">
+    <span class="generosidad__icon" aria-hidden="true">
+      <HeartHandshake size={34} stroke-width={1.5} />
+    </span>
     <h2 id="generosidad-heading" class="generosidad__heading font-display">
       {giving.title}
     </h2>
-    <p class="generosidad__message">{giving.message}</p>
   </div>
+
+  <p class="generosidad__message">{giving.message}</p>
 
   <div class="generosidad__action">
     {
@@ -59,18 +58,18 @@ const hasGivingUrl = typeof giving.url === 'string' && giving.url.length > 0;
     position: relative;
     display: flex;
     flex-direction: column;
+    justify-content: center;
     align-items: flex-start;
-    gap: var(--space-24);
+    gap: var(--space-12);
     height: 100%;
     overflow: hidden;
-    padding: clamp(1.5rem, 1rem + 2vw, 2.5rem);
-    border-radius: var(--radius-md);
+    padding: clamp(1rem, 0.85rem + 0.8vw, 1.5rem);
     background: var(--gradient-blue-card);
     color: var(--color-white);
     isolation: isolate;
   }
 
-  /* Soft light source in the upper-left, matching the mockup card. */
+  /* Soft light source in the upper-left, matching the mockup panel. */
   .generosidad::before {
     content: '';
     position: absolute;
@@ -85,38 +84,34 @@ const hasGivingUrl = typeof giving.url === 'string' && giving.url.length > 0;
     z-index: -1;
   }
 
+  .generosidad__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+  }
+
   .generosidad__icon {
+    flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border: 1px solid rgba(255, 255, 255, 0.42);
-    border-radius: var(--radius-md);
-    color: var(--color-white);
-  }
-
-  .generosidad__content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-12);
-    margin-top: auto;
+    color: var(--color-gold-light);
   }
 
   .generosidad__heading {
-    font-size: var(--font-size-heading-2);
+    font-size: clamp(1.15rem, 1rem + 0.5vw, 1.45rem);
     font-weight: var(--font-weight-medium);
     color: var(--color-white);
     text-transform: uppercase;
-    letter-spacing: 0.005em;
-    max-width: 14ch;
+    line-height: 1.15;
   }
 
   .generosidad__message {
-    max-width: 40ch;
+    max-width: 44ch;
     color: var(--color-white);
     opacity: 0.92;
-    font-size: var(--font-size-body);
+    font-size: var(--font-size-body-small);
+    line-height: 1.45;
   }
 
   .generosidad__action {
@@ -124,20 +119,25 @@ const hasGivingUrl = typeof giving.url === 'string' && giving.url.length > 0;
   }
 
   .generosidad__action :global(.btn) {
-    border-color: rgba(255, 255, 255, 0.55);
+    padding: var(--space-8) var(--space-16);
+    font-size: 0.78rem;
+    background-color: var(--color-navy);
+    border-color: var(--color-navy);
+    color: var(--color-white-pure);
   }
 
   .generosidad__action :global(.btn:hover) {
-    background-color: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.8);
+    background-color: var(--color-blue-ink);
+    border-color: var(--color-blue-ink);
   }
 
   .generosidad__pending {
-    max-width: 34ch;
-    padding: var(--space-12) var(--space-16);
-    border: 1px solid rgba(255, 255, 255, 0.36);
+    max-width: 44ch;
+    padding: var(--space-8) var(--space-12);
+    border: 1px solid rgba(255, 255, 255, 0.32);
     border-radius: var(--radius-sm);
     color: var(--color-white);
-    font-size: var(--font-size-body-small);
+    font-size: 0.75rem;
+    line-height: 1.4;
   }
 </style>

@@ -20,6 +20,7 @@
  */
 import { pillarsFixture } from './fixtures/profile';
 import { homepageHeadingsFixture } from './fixtures/content';
+import { sampleStories } from './story-samples';
 import heroWorship from '../assets/home/hero-worship.png';
 import {
   getEvents,
@@ -611,7 +612,10 @@ export async function getHomeData(from: Date = new Date()): Promise<HomeData> {
   const featuredSermonDto = sermonDtos[0] ?? null;
 
   const featuredStoryDto =
-    stories?.data.find((story) => story.featured) ?? stories?.data[0] ?? null;
+    stories?.data.find((story) => story.featured) ??
+    stories?.data[0] ??
+    sampleStories[0] ??
+    null;
 
   return {
     church,

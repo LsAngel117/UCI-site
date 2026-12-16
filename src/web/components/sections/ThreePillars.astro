@@ -11,7 +11,7 @@
  * typography and a restrained circular action. They deliberately avoid heavy
  * shadows and SaaS-style chrome (docs/03 §14).
  */
-import { Plus } from '@lucide/astro';
+import { ArrowRight } from '@lucide/astro';
 import { Image } from 'astro:assets';
 import { getPillarsSection } from '../../data/site';
 import MediaPlaceholder from '../ui/MediaPlaceholder.astro';
@@ -23,7 +23,7 @@ const section = getPillarsSection();
 
 <div class="pillars">
   <header class="pillars__header">
-    <SectionLabel accent="gold-ink">{section.label}</SectionLabel>
+    <SectionLabel accent="blue">{section.label}</SectionLabel>
     <h2 class="pillars__heading font-display">{section.heading}</h2>
   </header>
 
@@ -68,7 +68,7 @@ const section = getPillarsSection();
               <h3 class="pillar__name">{pillar.name}</h3>
               <p class="pillar__description">{pillar.description}</p>
               <span class="pillar__plus" aria-hidden="true">
-                <Plus size={16} stroke-width={1.75} />
+                <ArrowRight size={16} stroke-width={1.75} />
               </span>
             </div>
           </article>

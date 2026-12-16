@@ -99,6 +99,7 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
               class="sermon__image"
               src={sermon.imageUrl}
               alt=""
+              aria-hidden="true"
               width={900}
               height={675}
               widths={[420, 640, 900]}
@@ -111,6 +112,7 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
               class="sermon__image"
               src={sermon.imageUrl}
               alt=""
+              aria-hidden="true"
               loading="lazy"
               decoding="async"
             />
@@ -141,13 +143,13 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
 <style>
   :global(.sermon) {
     overflow: hidden;
-    background: #07182b;
+    background: #05070a;
   }
 
   .sermon__atmosphere {
     position: absolute;
     inset: 0;
-    background: var(--gradient-blue-glow);
+    /*background: var(--gradient-blue-glow);*/
     opacity: 0.5;
     pointer-events: none;
   }
@@ -214,7 +216,7 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
     width: 50%;
     overflow: hidden;
     z-index: 0;
-    background: #07182b;
+    background: #05070a;
   }
 
   .sermon__image {
@@ -231,10 +233,10 @@ const sermonHref = sermon ? `/sermones/${sermon.slug}` : section.archiveHref;
     inset: 0;
     background: linear-gradient(
       90deg,
-      #07182b 0%,
-      rgba(7, 24, 43, 0.86) 22%,
-      rgba(7, 24, 43, 0.24) 65%,
-      rgba(7, 24, 43, 0.02) 100%
+      #05070a 0%,
+      rgba(5, 7, 10, 0.86) 22%,
+      rgba(5, 7, 10, 0.24) 65%,
+      rgba(5, 7, 10, 0.02) 100%
     );
     pointer-events: none;
   }

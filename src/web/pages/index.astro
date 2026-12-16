@@ -195,33 +195,31 @@ const pageDescription = church.shortDescription;
   <SomosUCI />
 
   {/* En UCI + Nos vemos este domingo — one light composite row (mockup). */}
-  <Section id="en-uci" surface="light" spacing="sm" class="invitacion">
-    <Container>
-      <div class="invitacion__grid">
+  <Section id="en-uci" surface="light" class="invitacion">
+    <div class="invitacion__grid">
+      <div class="invitacion__left">
         <ThreePillars />
-        <ProximoServicio church={church} nextService={nextService} />
       </div>
-    </Container>
+      <ProximoServicio church={church} nextService={nextService} />
+    </div>
   </Section>
 
   <PrimeraVez />
   <UltimoSermon sermon={home.featuredSermon} />
   <ExploraMensajes sermons={home.recentSermons} />
 
-  {/* Community mosaic: events + ministries, stories + generosity (mockup). */}
-  <Section id="comunidad" surface="light" spacing="sm" class="mosaico">
-    <Container>
-      <div class="mosaico__rows">
-        <div class="mosaico__row mosaico__row--top">
-          <ProximosEventos events={home.upcomingEvents} />
-          <Ministerios />
-        </div>
-        <div class="mosaico__row mosaico__row--bottom">
-          <Historias story={home.featuredStory} />
-          <Generosidad giving={home.giving} />
-        </div>
+  {/* Community: events + ministries banner, stories + generosity (mockup). */}
+  <Section id="comunidad" surface="light" class="comunidad">
+    <div class="comunidad__top">
+      <div class="comunidad__eventos">
+        <ProximosEventos events={home.upcomingEvents} />
       </div>
-    </Container>
+      <Ministerios />
+    </div>
+    <div class="comunidad__bottom">
+      <Historias story={home.featuredStory} />
+      <Generosidad giving={home.giving} />
+    </div>
   </Section>
 
   <FinalCTA />
@@ -411,34 +409,55 @@ const pageDescription = church.shortDescription;
   /* =====================================================================
      Composite rows
      ===================================================================== */
+  :global(#en-uci) {
+    padding-block: 0;
+    overflow: clip;
+  }
+
   .invitacion__grid {
     display: grid;
-    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 33vw, 32rem);
     align-items: stretch;
-    gap: clamp(2rem, 1rem + 3vw, 3.5rem);
+  }
+
+  .invitacion__left {
+    min-width: 0;
+    padding-block: clamp(2.25rem, 1.5rem + 2vw, 3.5rem);
+    padding-left: max(
+      var(--container-padding-inline),
+      calc((100vw - var(--container-max)) / 2 + var(--container-padding-inline))
+    );
+    padding-right: clamp(1.5rem, 1rem + 2.5vw, 3.5rem);
   }
 
   /* =====================================================================
-     Mosaic
+     Community — events + ministries banner, stories + generosity
      ===================================================================== */
-  .mosaico__rows {
-    display: flex;
-    flex-direction: column;
-    gap: clamp(2rem, 1rem + 3vw, 3.5rem);
+  :global(#comunidad) {
+    padding-block: 0;
+    overflow: clip;
   }
 
-  .mosaico__row {
+  .comunidad__top {
     display: grid;
-    gap: var(--space-24);
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 33vw, 32rem);
     align-items: stretch;
   }
 
-  .mosaico__row--top {
-    grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr);
+  .comunidad__eventos {
+    min-width: 0;
+    padding-block: clamp(1.5rem, 1.25rem + 0.8vw, 1.75rem);
+    padding-left: max(
+      var(--container-padding-inline),
+      calc((100vw - var(--container-max)) / 2 + var(--container-padding-inline))
+    );
+    padding-right: clamp(1.5rem, 1rem + 2.5vw, 3.5rem);
   }
 
-  .mosaico__row--bottom {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  .comunidad__bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: stretch;
   }
 
   @media (max-width: 1023px) {
@@ -446,9 +465,20 @@ const pageDescription = church.shortDescription;
       grid-template-columns: 1fr;
     }
 
-    .mosaico__row--top,
-    .mosaico__row--bottom {
+    .invitacion__left {
+      padding-block: var(--space-40) var(--space-32);
+      padding-left: var(--container-padding-inline);
+      padding-right: var(--container-padding-inline);
+    }
+
+    .comunidad__top,
+    .comunidad__bottom {
       grid-template-columns: 1fr;
+    }
+
+    .comunidad__eventos {
+      padding-left: var(--container-padding-inline);
+      padding-right: var(--container-padding-inline);
     }
   }
 

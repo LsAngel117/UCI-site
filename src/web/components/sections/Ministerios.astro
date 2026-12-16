@@ -54,11 +54,11 @@ const section = getMinisteriosContent();
     position: relative;
     display: flex;
     overflow: hidden;
-    height: 100%;
-    min-height: 22rem;
-    border-radius: var(--radius-md);
+    height: 99%;
+    min-height: 11.5rem;
     background-color: var(--color-navy);
     isolation: isolate;
+    border-radius: 12px;
   }
 
   .ministerios__media {
@@ -84,7 +84,7 @@ const section = getMinisteriosContent();
         rgba(5, 7, 10, 0.55) 55%,
         rgba(5, 7, 10, 0.25) 100%
       ),
-      linear-gradient(120deg, rgba(11, 18, 32, 0.75) 0%, rgba(11, 18, 32, 0.15) 80%);
+      linear-gradient(120deg, rgba(11, 18, 32, 0.82) 0%, rgba(11, 18, 32, 0.25) 85%);
   }
 
   .ministerios__content {
@@ -92,18 +92,19 @@ const section = getMinisteriosContent();
     flex: 1;
     flex-direction: column;
     align-items: flex-start;
-    justify-content: flex-end;
-    gap: var(--space-16);
-    padding: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    justify-content: center;
+    gap: var(--space-8);
+    padding: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
   }
 
   .ministerios__heading {
-    font-size: var(--font-size-heading-2);
+    font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.75rem);
     font-weight: var(--font-weight-medium);
     color: var(--color-white);
     text-transform: uppercase;
     letter-spacing: 0.005em;
-    max-width: 12ch;
+    line-height: 1.1;
+    max-width: 14ch;
   }
 
   .ministerios__support {
@@ -116,9 +117,14 @@ const section = getMinisteriosContent();
     margin-top: var(--space-8);
   }
 
+  .ministerios__action :global(.btn) {
+    padding: var(--space-8) var(--space-16);
+    font-size: 0.78rem;
+  }
+
   @media (max-width: 1023px) {
     .ministerios {
-      min-height: 18rem;
+      min-height: 15rem;
     }
   }
 </style>

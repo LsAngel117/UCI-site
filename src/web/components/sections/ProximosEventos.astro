@@ -3,15 +3,15 @@
  * ProximosEventos — "Lo que está pasando en UCI" (docs/04 §13, docs/03 §19).
  *
  * Light practical composition. The approved mockup places this list and the
- * ministries card side by side, so the component renders only its own header
- * and list and the homepage owns the mosaic row (see `pages/index.astro`).
+ * ministries banner side by side, so the component renders only its own header
+ * and card row and the homepage owns the full-bleed row (see `pages/index.astro`).
  *
- * Each event is a horizontal row with a compact date block on the left (day
- * over month, strong hierarchy) and the event details adjacent (docs/04 §13.5).
- * Only upcoming, published events are returned by the data layer; otherwise an
+ * Each event is a compact horizontal card: date block on the left (day, month,
+ * weekday), title + time in the middle and a circular arrow on the right. Only
+ * upcoming, published events are returned by the data layer; otherwise an
  * honest empty message is shown (docs/04 §13.7).
  */
-import { ArrowRight, Clock, MapPin } from '@lucide/astro';
+import { ArrowRight, Clock } from '@lucide/astro';
 import { getProximosEventosContent, getUpcomingEvents } from '../../data/site';
 import Button from '../ui/Button.astro';
 import SectionLabel from '../ui/SectionLabel.astro';
@@ -31,12 +31,16 @@ const monthFormatter = new Intl.DateTimeFormat('es-CO', {
   month: 'short',
   timeZone: 'UTC',
 });
+const weekdayFormatter = new Intl.DateTimeFormat('es-CO', {
+  weekday: 'short',
+  timeZone: 'UTC',
+});
 ---
 
 <div class="eventos">
   <header class="eventos__header">
     <div class="eventos__intro">
-      <SectionLabel accent="gold-ink">{section.label}</SectionLabel>
+      <SectionLabel accent="blue">{section.label}</SectionLabel>
       <h2 class="eventos__heading font-display">{section.heading}</h2>
     </div>
     <div class="eventos__header-cta">
@@ -52,37 +56,38 @@ const monthFormatter = new Intl.DateTimeFormat('es-CO', {
         {events.map((event) => {
           // `startDate` is already a church-local `YYYY-MM-DD`; split it
           // instead of re-parsing it in the viewer's timezone (B1).
-          const [, month, day] = event.startDate.split('-');
-          const monthName = monthFormatter.format(
-            new Date(Date.UTC(2000, Number(month) - 1, 1)),
+          const [year, month, day] = event.startDate.split('-');
+          const dateAt = new Date(
+            Date.UTC(Number(year), Number(month) - 1, Number(day)),
           );
+          const monthName = monthFormatter
+            .format(dateAt)
+            .replace('.', '')
+            .toUpperCase();
+          const weekdayName = weekdayFormatter
+            .format(dateAt)
+            .replace('.', '')
+            .toUpperCase();
           return (
             <li class="evento">
               <a class="evento__link" href={`/eventos/${event.slug}`}>
                 <time class="evento__date" datetime={event.startDate}>
                   <span class="evento__day">{day}</span>
-                  <span class="evento__month">
-                    {monthName.replace('.', '').toUpperCase()}
-                  </span>
+                  <span class="evento__month">{monthName}</span>
+                  <span class="evento__weekday">{weekdayName}</span>
                 </time>
 
                 <div class="evento__body">
                   <h3 class="evento__title">{event.title}</h3>
                   <p class="evento__meta">
-                    <span>
-                      <Clock size={16} stroke-width={1.75} />
-                      {event.startTime}
-                      {event.endTime ? `–${event.endTime}` : ''}
-                    </span>
-                    <span>
-                      <MapPin size={16} stroke-width={1.75} />
-                      {event.location.city}
-                    </span>
+                    <Clock size={14} stroke-width={1.75} aria-hidden="true" />
+                    {event.startTime}
+                    {event.endTime ? `–${event.endTime}` : ''}
                   </p>
                 </div>
 
                 <span class="evento__arrow" aria-hidden="true">
-                  <ArrowRight size={20} stroke-width={1.75} />
+                  <ArrowRight size={16} stroke-width={1.75} />
                 </span>
               </a>
             </li>
@@ -99,7 +104,7 @@ const monthFormatter = new Intl.DateTimeFormat('es-CO', {
   .eventos {
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
+    gap: var(--space-16);
     height: 100%;
   }
 
@@ -113,7 +118,7 @@ const monthFormatter = new Intl.DateTimeFormat('es-CO', {
   .eventos__intro {
     display: flex;
     flex-direction: column;
-    gap: var(--space-12);
+    gap: var(--space-4);
   }
 
   .eventos__header-cta :global(.btn--text-navy) {
@@ -125,7 +130,7 @@ const monthFormatter = new Intl.DateTimeFormat('es-CO', {
   }
 
   .eventos__heading {
-    font-size: clamp(1.6rem, 1.3rem + 0.9vw, 2.1rem);
+    font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.75rem);
     font-weight: var(--font-weight-medium);
     color: var(--color-navy-ink);
   }
@@ -136,28 +141,40 @@ const monthFormatter = new Intl.DateTimeFormat('es-CO', {
   }
 
   .eventos__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-12);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .evento {
     display: flex;
-    flex-direction: column;
   }
 
   .evento__link {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-16);
-    padding-block: var(--space-16);
-    transition: background-color var(--duration-fast) var(--ease-out);
+    width: 100%;
+    gap: var(--space-12);
+    padding: var(--space-12);
+    border: 1px solid var(--border-on-light);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+    transition: border-color var(--duration-fast) var(--ease-out);
   }
 
   .evento__link:hover {
-    background-color: rgba(22, 117, 209, 0.04);
+    border-color: rgba(22, 117, 209, 0.4);
   }
 
   .evento__date {
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 3.25rem;
+    min-width: 2.4rem;
   }
 
   .evento__day {
@@ -168,73 +185,86 @@ const monthFormatter = new Intl.DateTimeFormat('es-CO', {
   }
 
   .evento__month {
-    margin-top: var(--space-4);
-    color: var(--color-gold-ink);
-    font-size: var(--font-size-caption);
+    margin-top: 2px;
+    color: var(--color-blue-ink);
+    font-size: 0.65rem;
     font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--letter-spacing-label);
+    letter-spacing: 0.08em;
+  }
+
+  .evento__weekday {
+    margin-top: 1px;
+    color: var(--color-gold-ink);
+    font-size: 0.6rem;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.08em;
   }
 
   .evento__body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: 2px;
+    min-width: 0;
   }
 
   .evento__title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     color: var(--color-navy-ink);
-    font-size: 1rem;
+    font-size: 0.875rem;
     font-weight: var(--font-weight-semibold);
-    line-height: 1.3;
+    line-height: 1.25;
   }
 
   .evento__meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-16);
-    margin-top: var(--space-4);
-    color: var(--color-navy-ink);
-    opacity: 0.74;
-    font-size: var(--font-size-body-small);
-  }
-
-  .evento__meta span {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-8);
+    gap: 6px;
+    color: var(--color-navy-ink);
+    opacity: 0.75;
+    font-size: 0.78rem;
   }
 
   .evento__arrow {
-    color: var(--color-blue-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    background-color: var(--color-navy);
+    color: var(--color-white-pure);
     transition: transform var(--duration-fast) var(--ease-out);
   }
 
   .evento__link:hover .evento__arrow {
-    transform: translateX(4px);
+    transform: translateX(3px);
   }
 
   .eventos__empty {
-    padding-block: var(--space-40);
-    border-top: 1px solid var(--border-on-light);
-    border-bottom: 1px solid var(--border-on-light);
+    padding-block: var(--space-12);
     color: var(--color-navy-ink);
-    opacity: 0.9;
-    font-size: var(--font-size-body-large);
+    opacity: 0.85;
+    font-size: var(--font-size-body-small);
+  }
+
+  @media (max-width: 1023px) {
+    .eventos__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 639px) {
     .eventos__header {
       flex-direction: column;
       align-items: flex-start;
+      gap: var(--space-8);
     }
 
-    .evento__link {
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: var(--space-16);
-    }
-
-    .evento__arrow {
-      display: none;
+    .eventos__list {
+      grid-template-columns: 1fr;
     }
   }
 

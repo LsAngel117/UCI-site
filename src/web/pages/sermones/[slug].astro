@@ -244,6 +244,7 @@ const errorMessage =
                     class="message__image"
                     src={sermon.coverImageUrl}
                     alt={sermon.coverImageAlt ?? ''}
+                    aria-hidden={sermon.coverImageAlt ? undefined : 'true'}
                     loading="lazy"
                     decoding="async"
                   />

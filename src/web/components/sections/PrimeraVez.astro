@@ -46,8 +46,8 @@ const resolveBlockIcon = (name: string) =>
   <Container>
     <div class="primera__inner">
       <header class="primera__header">
-        <h2 class="primera__heading font-display">{section.heading}</h2>
-        <p class="primera__support text-body-large">{section.supportingText}</p>
+        <h2 class="primera__heading">{section.heading}</h2>
+        <p class="primera__support">{section.supportingText}</p>
       </header>
 
       <div class="primera__body">
@@ -58,10 +58,12 @@ const resolveBlockIcon = (name: string) =>
               return (
                 <li class="primera__block">
                   <span class="primera__block-icon" aria-hidden="true">
-                    <BlockIcon size={22} stroke-width={1.6} />
+                    <BlockIcon size={16} stroke-width={1.75} />
                   </span>
-                  <h3 class="primera__block-title">{block.title}</h3>
-                  <p class="primera__block-body">{block.body}</p>
+                  <div class="primera__block-text">
+                    <h3 class="primera__block-title">{block.title}</h3>
+                    <p class="primera__block-body">{block.body}</p>
+                  </div>
                 </li>
               );
             })
@@ -69,7 +71,12 @@ const resolveBlockIcon = (name: string) =>
         </ul>
 
         <div class="primera__action">
-          <Button href={section.cta.href} variant="primary" arrow>
+          <Button
+            href={section.cta.href}
+            variant="secondary"
+            arrow
+            class="primera__cta"
+          >
             {section.cta.label}
           </Button>
         </div>
@@ -84,31 +91,37 @@ const resolveBlockIcon = (name: string) =>
     background: #07182b;
   }
 
+  :global(#primera-vez) {
+    padding-block: clamp(2rem, 1.5rem + 1.5vw, 3rem);
+  }
+
   .primera__photo {
     position: absolute;
     inset: 0 0 0 auto;
-    width: 55%;
+    width: 42%;
     z-index: 0;
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 38%);
-    mask-image: linear-gradient(to right, transparent 0%, #000 38%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 28%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 28%);
   }
 
   .primera__photo-image {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 62% center;
-    opacity: 0.6;
+    object-position: 64% center;
   }
 
+  /* The photograph keeps its own lighting; only its left edge melts into the
+     navy surface so the copy stays readable. */
   .primera__photo-overlay {
     position: absolute;
     inset: 0;
     background: linear-gradient(
       90deg,
       #07182b 0%,
-      rgba(7, 24, 43, 0.55) 45%,
-      rgba(7, 24, 43, 0.25) 100%
+      rgba(7, 24, 43, 0.88) 14%,
+      rgba(7, 24, 43, 0.32) 42%,
+      rgba(7, 24, 43, 0) 68%
     );
   }
 
@@ -117,73 +130,86 @@ const resolveBlockIcon = (name: string) =>
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
+    gap: var(--space-16);
+    max-width: 60rem;
   }
 
   .primera__header {
     display: flex;
     flex-direction: column;
-    gap: var(--space-12);
-    max-width: 44rem;
+    gap: var(--space-8);
   }
 
   .primera__heading {
-    font-size: var(--font-size-heading-2);
-    font-weight: var(--font-weight-medium);
+    font-family: var(--font-sans);
+    font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.15;
     color: var(--color-white);
     text-transform: uppercase;
-    letter-spacing: 0.005em;
-    max-width: 18ch;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
   }
 
   .primera__support {
     color: var(--color-gray-light);
+    font-size: 0.95rem;
   }
 
   .primera__body {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-24);
-    padding-top: var(--space-24);
-    border-top: 1px solid var(--border-on-dark);
   }
 
   .primera__blocks {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-column: span 3;
     gap: var(--space-24);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .primera__block {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: flex-start;
     gap: var(--space-12);
   }
 
   .primera__block-icon {
+    flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 1px solid var(--border-on-dark-strong);
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--border-gold);
     border-radius: 50%;
-    color: var(--color-blue-light);
+    color: var(--color-gold-light);
+  }
+
+  .primera__block-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
   }
 
   .primera__block-title {
     color: var(--color-white);
-    font-family: var(--font-display);
-    font-size: clamp(1.3rem, 1.15rem + 0.5vw, 1.6rem);
-    font-weight: var(--font-weight-medium);
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
   }
 
   .primera__block-body {
-    max-width: 32ch;
     color: var(--color-gray-light);
-    font-size: var(--font-size-body-small);
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
 
   .primera__action {
@@ -192,13 +218,27 @@ const resolveBlockIcon = (name: string) =>
     white-space: nowrap;
   }
 
-  @media (max-width: 1279px) {
-    .primera__body {
-      grid-template-columns: 1fr;
+  .primera__action :global(.primera__cta) {
+    background-color: transparent;
+    border: 1px solid var(--border-gold);
+    color: var(--color-gold-light);
+    padding: 0.7rem 1rem;
+    font-size: 0.78rem;
+  }
+
+  .primera__action :global(.primera__cta:hover) {
+    background-color: rgba(217, 164, 65, 0.14);
+    border-color: var(--color-gold-light);
+    color: var(--color-gold-light);
+  }
+
+  @media (max-width: 1100px) {
+    .primera__heading {
+      white-space: normal;
     }
 
-    .primera__blocks {
-      grid-column: auto;
+    .primera__body {
+      grid-template-columns: 1fr;
     }
 
     .primera__action {
@@ -208,8 +248,7 @@ const resolveBlockIcon = (name: string) =>
 
   @media (max-width: 1023px) {
     .primera__photo {
-      width: 60%;
-      opacity: 0.5;
+      width: 56%;
     }
 
     .primera__blocks {
@@ -224,7 +263,7 @@ const resolveBlockIcon = (name: string) =>
 
     .primera__blocks {
       grid-template-columns: 1fr;
-      gap: var(--space-24);
+      gap: var(--space-16);
     }
   }
 </style>

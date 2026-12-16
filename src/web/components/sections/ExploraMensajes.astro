@@ -43,7 +43,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
   <Container>
     <header class="mensajes__header">
       <div class="mensajes__intro">
-        <SectionLabel accent="gold-ink">{section.label}</SectionLabel>
+        <SectionLabel accent="blue">{section.label}</SectionLabel>
 
         <div class="mensajes__title-row">
           <h2 class="mensajes__heading font-display">{section.heading}</h2>
@@ -112,7 +112,6 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
                       class="mensaje__image"
                       label="Sermón"
                       aspect="16 / 9"
-                      asset="sermon-cover-default.jpg"
                     />
                   )
                 }
@@ -122,10 +121,13 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
               </div>
               <div class="mensaje__body">
                 <h3 class="mensaje__title">{sermon.title}</h3>
-                <div class="mensaje__meta">
-                  <p class="mensaje__scripture">{sermon.scripture}</p>
-                  <p class="mensaje__date">{dateFormatter.format(new Date(sermon.date))}</p>
-                </div>
+                <p class="mensaje__preacher">
+                  {sermon.preacher.displayName}
+                  {sermon.scripture ? (
+                    <span class="mensaje__scripture"> · {sermon.scripture}</span>
+                  ) : null}
+                </p>
+                <p class="mensaje__date">{dateFormatter.format(new Date(sermon.date))}</p>
               </div>
             </a>
           </li>
@@ -138,22 +140,26 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 </Section>
 
 <style>
+  :global(#sermones) {
+    padding-block: clamp(1.5rem, 1rem + 1.2vw, 2rem);
+  }
+
   .mensajes__header {
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
-    margin-bottom: var(--space-48);
+    gap: var(--space-12);
+    margin-bottom: var(--space-16);
   }
 
   .mensajes__intro {
     display: flex;
     flex-direction: column;
-    gap: var(--space-16);
+    gap: var(--space-8);
   }
 
   .mensajes__title-row {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-24);
   }
@@ -172,8 +178,8 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
   }
 
   .mensajes__heading {
-    max-width: 34ch;
-    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    max-width: none;
+    font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.75rem);
     font-weight: var(--font-weight-medium);
     color: var(--color-navy-ink);
     text-transform: uppercase;
@@ -188,11 +194,11 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 
   .mensajes__filter {
     display: inline-block;
-    padding: var(--space-8) var(--space-16);
+    padding: 0.4rem 0.9rem;
     border: 1px solid var(--border-on-light);
     border-radius: var(--radius-pill);
     color: var(--color-navy-ink);
-    font-size: var(--font-size-body-small);
+    font-size: 0.8125rem;
     font-weight: var(--font-weight-medium);
   }
 
@@ -205,7 +211,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
   .mensajes__grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-24);
+    gap: var(--space-16);
   }
 
   .mensajes__empty {
@@ -217,17 +223,30 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     font-size: var(--font-size-body-large);
   }
 
+  .mensaje {
+    display: flex;
+    min-width: 0;
+  }
+
   .mensaje__link {
     display: flex;
     flex-direction: column;
-    gap: var(--space-16);
+    width: 100%;
+    min-width: 0;
     height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--border-on-light);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+  }
+
+  .mensaje__link:hover {
+    border-color: rgba(22, 117, 209, 0.4);
   }
 
   .mensaje__media {
     position: relative;
     overflow: hidden;
-    border-radius: var(--radius-md);
     background-color: var(--color-navy-ink);
   }
 
@@ -236,6 +255,10 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     aspect-ratio: 16 / 9;
     object-fit: cover;
     transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  .mensaje__media :global(.media-placeholder__caption) {
+    display: none;
   }
 
   .mensaje__link:hover .mensaje__image {
@@ -249,8 +272,8 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: var(--radius-pill);
     background-color: rgba(5, 7, 10, 0.66);
     color: var(--color-white);
@@ -260,35 +283,42 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
   .mensaje__body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: 4px;
+    min-width: 0;
+    padding: var(--space-12) var(--space-16) var(--space-16);
   }
 
   .mensaje__title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     color: var(--color-navy-ink);
     font-size: 1rem;
     font-weight: var(--font-weight-semibold);
-    line-height: 1.3;
+    line-height: 1.25;
   }
 
-  .mensaje__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-8);
+  .mensaje__preacher {
+    overflow: hidden;
+    color: var(--color-blue-ink);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-medium);
+    line-height: 1.35;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .mensaje__scripture {
-    color: var(--color-blue-ink);
-    font-size: var(--font-size-body-small);
-    font-weight: var(--font-weight-medium);
-    font-style: normal;
+    font-weight: var(--font-weight-regular);
   }
 
   .mensaje__date {
-    color: var(--color-blue-ink);
-    font-size: var(--font-size-caption);
-    letter-spacing: var(--letter-spacing-label);
+    color: var(--color-navy-ink);
+    opacity: 0.62;
+    font-size: 0.7rem;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
@@ -310,7 +340,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     }
 
     .mensajes__grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 

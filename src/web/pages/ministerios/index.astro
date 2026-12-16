@@ -252,6 +252,7 @@ const ministries =
                         class="ministry-card__image"
                         src={ministry.imageUrl}
                         alt={ministry.imageAlt ?? ''}
+                        aria-hidden={ministry.imageAlt ? undefined : 'true'}
                         loading="lazy"
                         decoding="async"
                       />
