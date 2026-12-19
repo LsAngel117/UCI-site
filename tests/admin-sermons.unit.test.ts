@@ -39,6 +39,7 @@ function fixture(overrides: Partial<SermonAdminDto> = {}): SermonAdminDto {
     id: 'sermon-1',
     slug: 'obediencia-y-fe',
     title: 'Obediencia y fe',
+    subtitle: 'Una fe que se demuestra',
     description: 'Un mensaje sobre la fe.',
     scriptureReference: 'Juan 14:15',
     scriptureText: 'Si me amáis, guardad mis mandamientos.',
@@ -110,6 +111,7 @@ describe('sermon form — DTO translation', () => {
     const form = sermonToForm(fixture());
 
     assert.equal(form.title, 'Obediencia y fe');
+    assert.equal(form.subtitle, 'Una fe que se demuestra');
     assert.equal(form.sermonDate, '2026-10-04');
     assert.equal(form.durationMinutes, '45');
     assert.equal(form.featured, true);
@@ -120,6 +122,7 @@ describe('sermon form — DTO translation', () => {
   test('missing optional values become empty strings, not "null"', () => {
     const form = sermonToForm(
       fixture({
+        subtitle: null,
         description: null,
         scriptureReference: null,
         scriptureText: null,
@@ -141,6 +144,7 @@ describe('sermon form — DTO translation', () => {
     );
 
     assert.equal(form.description, '');
+    assert.equal(form.subtitle, '');
     assert.equal(form.sermonDate, '');
     assert.equal(form.durationMinutes, '');
     assert.deepEqual(form.topicIds, []);
@@ -151,9 +155,11 @@ describe('sermon form — DTO translation', () => {
     const base = sermonToForm(fixture());
     const reordered = { ...base, topicIds: [...base.topicIds].reverse() };
     const edited = { ...base, title: 'Otro título' };
+    const editedSubtitle = { ...base, subtitle: 'Otro subtítulo' };
 
     assert.equal(formsEqual(base, reordered), true);
     assert.equal(formsEqual(base, edited), false);
+    assert.equal(formsEqual(base, editedSubtitle), false);
   });
 });
 
@@ -233,10 +239,26 @@ describe('sermon form — slugs and payloads', () => {
 
     assert.equal(input.version, 3);
     assert.equal(input.title, 'Obediencia y fe');
+    assert.equal(input.subtitle, 'Una fe que se demuestra');
     assert.equal(input.slug, 'obediencia-y-fe');
     assert.equal(input.preacherId, 'person-1');
     assert.equal(input.coverMediaId, 'media-cover');
     assert.equal(input.seo?.canonicalUrl, 'https://uci.example.org/sermones/obediencia-y-fe');
+  });
+
+  test('subtitle is trimmed and an empty subtitle clears to null', () => {
+    const withSubtitle = formToCreateInput({
+      ...emptySermonForm(),
+      title: 'Con subtítulo',
+      subtitle: '  Una promesa firme  ',
+    });
+    assert.equal(withSubtitle.subtitle, 'Una promesa firme');
+
+    const cleared = formToUpdateInput(
+      { ...sermonToForm(fixture()), subtitle: '   ' },
+      1,
+    );
+    assert.equal(cleared.subtitle, null);
   });
 });
 

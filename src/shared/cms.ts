@@ -86,6 +86,8 @@ export type SermonContent = PageContent | PageContentValue[];
 
 export interface SermonSnapshot {
   title: string;
+  /** Absent on revisions stored before the subtitle field landed. */
+  subtitle?: string | null;
   slug: string;
   description: string | null;
   scriptureReference: string | null;
@@ -242,6 +244,7 @@ export interface SermonAdminDto {
   id: string;
   slug: string;
   title: string;
+  subtitle: string | null;
   description: string | null;
   scriptureReference: string | null;
   scriptureText: string | null;
@@ -284,6 +287,7 @@ export interface SermonAdminDto {
  */
 export interface CreateSermonInput {
   title: string;
+  subtitle?: string | null;
   /** Auto-generated from the title when omitted (docs/05 §27). */
   slug?: string;
   description?: string | null;
@@ -319,6 +323,7 @@ export interface CreateSermonInput {
 export interface UpdateSermonInput {
   version: number;
   title?: string;
+  subtitle?: string | null;
   slug?: string;
   description?: string | null;
   scriptureReference?: string | null;
@@ -1070,6 +1075,7 @@ export interface PublicSermonDto {
   id: string;
   slug: string;
   title: string;
+  subtitle: string | null;
   description: string | null;
   scriptureReference: string | null;
   scriptureText: string | null;
@@ -1109,10 +1115,29 @@ export interface PublicSermonListFilters {
   search?: string;
   /** Case-insensitive match on the preacher name (or preacher id). */
   preacher?: string;
+  /** Series filter: matches the series id or slug. */
+  series?: string;
+  /** Topic filter: matches the topic id or slug. */
+  topic?: string;
   /** Inclusive `sermonDate` lower bound (ISO date/datetime). */
   from?: string;
   /** Inclusive `sermonDate` upper bound (ISO date/datetime). */
   to?: string;
+}
+
+/** A selectable value for the public sermon archive filter bar. */
+export interface PublicSermonFilterOption {
+  /** Value passed to the matching query filter. */
+  value: string;
+  /** Human-readable label. */
+  label: string;
+}
+
+/** Published filter options for the archive bar (only values with sermons). */
+export interface PublicSermonFiltersDto {
+  preachers: PublicSermonFilterOption[];
+  series: PublicSermonFilterOption[];
+  topics: PublicSermonFilterOption[];
 }
 
 /** Query shape of `GET /api/v1/sermons` (filters + pagination + sort). */

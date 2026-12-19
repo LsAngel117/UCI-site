@@ -270,6 +270,7 @@ model Sermon {
   id                 String        @id @default(uuid())
   slug               String        @unique
   title              String
+  subtitle           String?
   description        String?
   scriptureReference String?       @map("scripture_reference")
   scriptureText      String?       @map("scripture_text")

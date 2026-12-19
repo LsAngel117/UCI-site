@@ -2,9 +2,8 @@
 /**
  * /sermones/[slug] — sermon detail (mockup-approved composition).
  *
- * Real published sermons from the API win; the editorial sample records keep
- * the approved dark video/message design reviewable while the CMS archive is
- * being connected. The video area stays on the current dark surface.
+ * Real published sermons from the CMS/API only; unknown or unpublished slugs
+ * answer a real 404. The video area stays on the current dark surface.
  */
 import {
   BookOpen,
@@ -22,7 +21,6 @@ import { getSermonDetail } from '../../data/content';
 import { formatSermonDate } from '../../lib/format';
 import { buildSermonSeo, youtubeVideo } from '../../lib/seo';
 import { normalizePageContent } from '../../lib/page-content';
-import { sampleSermonBySlug } from '../../data/sermon-samples';
 import ContentLayout from '../../layouts/ContentLayout.astro';
 import Button from '../../components/ui/Button.astro';
 import Container from '../../components/ui/Container.astro';
@@ -42,12 +40,11 @@ const [church, navigation, result] = await Promise.all([
   getSermonDetail(slug),
 ]);
 
-const cmsSermon = result.status === 'ok' ? result.data : null;
-const sampleSermon = sampleSermonBySlug(slug);
-const sermon = cmsSermon ?? sampleSermon;
+const sermon = result.status === 'ok' ? result.data : null;
+const unavailable = result.status === 'unavailable';
 const youtube = sermon ? youtubeVideo(sermon.video) : null;
 
-if (!sermon) Astro.response.status = 404;
+if (!sermon) Astro.response.status = unavailable ? 503 : 404;
 
 const seo = sermon
   ? buildSermonSeo(sermon, { siteUrl, siteName: church.name || 'Iglesia UCI' })
@@ -77,9 +74,12 @@ const notesDownloadName = `notas-${sermon?.slug ?? 'sermon'}.${notesExtension}`;
 const hasMessageContent =
   contentBlocks.length > 0 || Boolean(sermon?.audioUrl) || hasNotes;
 
-const errorTitle = 'Sermón no encontrado | Iglesia UCI';
-const errorMessage =
-  'No encontramos este sermón. Puede que el enlace sea incorrecto o que el mensaje ya no esté publicado.';
+const errorTitle = unavailable
+  ? 'Sermón no disponible | Iglesia UCI'
+  : 'Sermón no encontrado | Iglesia UCI';
+const errorMessage = unavailable
+  ? 'No pudimos cargar este sermón en este momento. Intenta de nuevo en unos minutos.'
+  : 'No encontramos este sermón. Puede que el enlace sea incorrecto o que el mensaje ya no esté publicado.';
 ---
 
 {
@@ -123,6 +123,10 @@ const errorMessage =
               <h1 id="sermon-title" class="hero__title font-display">
                 {sermon.title}
               </h1>
+
+              {sermon.subtitle && (
+                <p class="hero__subtitle">{sermon.subtitle}</p>
+              )}
 
               {sermon.scriptureReference && (
                 <p class="hero__scripture">
@@ -683,6 +687,16 @@ const errorMessage =
     font-weight: var(--font-weight-medium);
     line-height: 1.02;
     letter-spacing: var(--letter-spacing-tight);
+  }
+
+  .hero__subtitle {
+    margin: 0;
+    max-width: 46ch;
+    color: var(--color-gray-light);
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.35rem);
+    font-weight: var(--font-weight-regular);
+    line-height: 1.25;
   }
 
   .hero__scripture {

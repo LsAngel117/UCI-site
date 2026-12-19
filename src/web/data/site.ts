@@ -229,6 +229,7 @@ export function mapSermon(dto: PublicSermonDto): Sermon {
   return {
     id: dto.id,
     title: dto.title,
+    subtitle: dto.subtitle ?? null,
     slug: dto.slug,
     summary: dto.description ?? '',
     preacher: mapPreacher(dto),

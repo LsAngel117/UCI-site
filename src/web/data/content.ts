@@ -19,6 +19,7 @@ import type {
   PublicPageDetailDto,
   PublicSermonDetailDto,
   PublicSermonDto,
+  PublicSermonFiltersDto,
   PublicSermonListQuery,
   PublicStoryDetailDto,
   PublicStoryDto,
@@ -31,6 +32,7 @@ import {
   getMinistry,
   getPage,
   getSermon,
+  getSermonFilters as fetchSermonFilters,
   getSermons,
   getStory,
   getStories,
@@ -74,6 +76,16 @@ export async function getSermonsArchive(
   } catch (error) {
     warnUnavailable('sermon archive', error);
     return { status: 'unavailable' };
+  }
+}
+
+/** Filter options for the archive bar; degrades to empty lists on outage. */
+export async function getSermonFilters(): Promise<PublicSermonFiltersDto> {
+  try {
+    return await fetchSermonFilters();
+  } catch (error) {
+    warnUnavailable('sermon filters', error);
+    return { preachers: [], series: [], topics: [] };
   }
 }
 

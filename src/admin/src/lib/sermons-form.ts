@@ -25,6 +25,7 @@ import {
 /** Editable values of a sermon, all as controlled-input strings. */
 export interface SermonFormValues {
   title: string;
+  subtitle: string;
   slug: string;
   description: string;
   scriptureReference: string;
@@ -59,6 +60,7 @@ export type SermonFormErrors = Partial<Record<SermonFormField, string>>;
 export function emptySermonForm(): SermonFormValues {
   return {
     title: '',
+    subtitle: '',
     slug: '',
     description: '',
     scriptureReference: '',
@@ -136,6 +138,7 @@ export function normalizeSlugInput(value: string): string {
 export function sermonToForm(sermon: SermonAdminDto): SermonFormValues {
   return {
     title: sermon.title,
+    subtitle: sermon.subtitle ?? '',
     slug: sermon.slug,
     description: sermon.description ?? '',
     scriptureReference: sermon.scriptureReference ?? '',
@@ -177,6 +180,7 @@ export function formsEqual(
 ): boolean {
   const scalarKeys: Array<Exclude<SermonFormField, 'topicIds'>> = [
     'title',
+    'subtitle',
     'slug',
     'description',
     'scriptureReference',
@@ -307,6 +311,7 @@ function seoInput(values: SermonFormValues): SermonSeoInput {
 function commonFields(values: SermonFormValues) {
   return {
     title: values.title.trim(),
+    subtitle: trimOrNull(values.subtitle),
     description: trimOrNull(values.description),
     scriptureReference: trimOrNull(values.scriptureReference),
     scriptureText: trimOrNull(values.scriptureText),

@@ -22,6 +22,8 @@ import type {
   PaginationMeta,
   PublicSermonDetailDto,
   PublicSermonDto,
+  PublicSermonFilterOption,
+  PublicSermonFiltersDto,
   PublicSermonListQuery,
   PublicSermonSeoDto,
   PublicSermonSortField,
@@ -49,6 +51,57 @@ const RELATED_LIMIT = 3;
 
 /** Maximum accepted length for free-text public filters. */
 const MAX_SEARCH_LENGTH = 200;
+
+/**
+ * Accent-folding groups for the SQL search. `translate()` replaces each
+ * accented character with its base letter so "Diaz" finds "Díaz" without
+ * requiring the `unaccent` extension.
+ */
+const ACCENT_GROUPS: ReadonlyArray<readonly [string, string]> = [
+  ['a', 'áàäâãåā'],
+  ['e', 'éèëêē'],
+  ['i', 'íìïîī'],
+  ['o', 'óòöôõō'],
+  ['u', 'úùüûū'],
+  ['n', 'ñ'],
+  ['c', 'ç'],
+  ['y', 'ýÿ'],
+];
+const SQL_ACCENTS = ACCENT_GROUPS.map(([, accented]) => accented).join('');
+const SQL_PLAIN = ACCENT_GROUPS.map(([plain, accented]) =>
+  plain.repeat([...accented].length),
+).join('');
+
+/** Fold a user search term for the SQL LIKE pattern (accents + wildcard escaping). */
+function foldForLike(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[!%_]/g, (char) => `!${char}`);
+}
+
+/**
+ * Published sermon ids matching the free-text search, accent- and
+ * case-insensitive across title, subtitle, description and preacher name.
+ */
+async function searchPublishedSermonIds(search: string): Promise<string[]> {
+  const pattern = `%${foldForLike(search.trim())}%`;
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    SELECT s.id
+    FROM "sermons" s
+    LEFT JOIN "people" p ON p.id = s."preacher_id"
+    WHERE s.status::text = 'published'
+      AND (
+        translate(lower(coalesce(s.title, '')), ${SQL_ACCENTS}, ${SQL_PLAIN}) LIKE ${pattern} ESCAPE '!'
+        OR translate(lower(coalesce(s.subtitle, '')), ${SQL_ACCENTS}, ${SQL_PLAIN}) LIKE ${pattern} ESCAPE '!'
+        OR translate(lower(coalesce(s.description, '')), ${SQL_ACCENTS}, ${SQL_PLAIN}) LIKE ${pattern} ESCAPE '!'
+        OR translate(lower(coalesce(s."preacher_name", '')), ${SQL_ACCENTS}, ${SQL_PLAIN}) LIKE ${pattern} ESCAPE '!'
+        OR translate(lower(coalesce(p."display_name", '')), ${SQL_ACCENTS}, ${SQL_PLAIN}) LIKE ${pattern} ESCAPE '!'
+      )
+  `);
+  return rows.map((row) => row.id);
+}
 
 /** Relations every public sermon DTO is hydrated from. */
 const publicSermonInclude = {
@@ -135,6 +188,7 @@ function toPublicSermonDto(
     id: sermon.id,
     slug: sermon.slug,
     title: sermon.title,
+    subtitle: sermon.subtitle,
     description: sermon.description,
     scriptureReference: sermon.scriptureReference,
     scriptureText: sermon.scriptureText,
@@ -249,24 +303,16 @@ function orderByFor(
   return [primary, { id: 'asc' }];
 }
 
-function publicWhere(query: PublicSermonListQuery): Prisma.SermonWhereInput {
+async function publicWhere(
+  query: PublicSermonListQuery,
+): Promise<Prisma.SermonWhereInput> {
   const where: Prisma.SermonWhereInput = { status: 'published' };
   const and: Prisma.SermonWhereInput[] = [];
 
   const search = requiredText(query.search, 'search');
   if (search !== undefined) {
-    and.push({
-      OR: [
-        { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { preacherName: { contains: search, mode: 'insensitive' } },
-        {
-          preacher: {
-            is: { displayName: { contains: search, mode: 'insensitive' } },
-          },
-        },
-      ],
-    });
+    const ids = await searchPublishedSermonIds(search);
+    and.push({ id: { in: ids } });
   }
 
   const preacher = requiredText(query.preacher, 'preacher');
@@ -281,6 +327,24 @@ function publicWhere(query: PublicSermonListQuery): Prisma.SermonWhereInput {
         },
         { preacherId: preacher },
       ],
+    });
+  }
+
+  const series = requiredText(query.series, 'series');
+  if (series !== undefined) {
+    and.push({
+      OR: [{ seriesId: series }, { series: { is: { slug: series } } }],
+    });
+  }
+
+  const topic = requiredText(query.topic, 'topic');
+  if (topic !== undefined) {
+    and.push({
+      topics: {
+        some: {
+          topic: { is: { OR: [{ id: topic }, { slug: topic }] } },
+        },
+      },
     });
   }
 
@@ -320,7 +384,7 @@ export async function listPublicSermons(
   options: PublicSermonServiceOptions,
 ): Promise<{ data: PublicSermonDto[]; meta: PaginationMeta }> {
   const { page, limit } = resolvePagination(query.page, query.limit);
-  const where = publicWhere(query);
+  const where = await publicWhere(query);
   const orderBy = orderByFor(resolvePublicSort(query));
 
   const [total, rows] = await Promise.all([
@@ -350,12 +414,13 @@ async function findRelated(
 ): Promise<PublicSermonDto[]> {
   const or: Prisma.SermonWhereInput[] = [];
   if (sermon.seriesId) or.push({ seriesId: sermon.seriesId });
+  if (sermon.preacherId) or.push({ preacherId: sermon.preacherId });
   const topicIds = sermon.topics.map((link) => link.topicId);
   if (topicIds.length > 0) {
     or.push({ topics: { some: { topicId: { in: topicIds } } } });
   }
-  // A standalone sermon with no series and no topics simply has no related
-  // published content: skip the query entirely.
+  // A standalone sermon with no series, preacher or topics simply has no
+  // related published content: skip the query entirely.
   if (or.length === 0) return [];
 
   const rows = await prisma.sermon.findMany({
@@ -400,5 +465,45 @@ export async function getPublicSermonBySlug(
   return {
     ...toPublicSermonDto(sermon, seo, options),
     related,
+  };
+}
+/**
+ * Filter options for the public archive bar. Only values that actually appear
+ * on published sermons are returned, so every option yields results.
+ */
+export async function getPublicSermonFilters(): Promise<PublicSermonFiltersDto> {
+  const rows = await prisma.sermon.findMany({
+    where: { status: 'published' },
+    select: {
+      preacherId: true,
+      preacherName: true,
+      preacher: { select: { id: true, displayName: true } },
+      series: { select: { slug: true, name: true } },
+      topics: { select: { topic: { select: { slug: true, name: true } } } },
+    },
+  });
+
+  const preachers = new Map<string, string>();
+  const series = new Map<string, string>();
+  const topics = new Map<string, string>();
+  for (const row of rows) {
+    if (row.preacher) {
+      preachers.set(row.preacher.id, row.preacher.displayName);
+    } else if (row.preacherName) {
+      preachers.set(row.preacherName, row.preacherName);
+    }
+    if (row.series) series.set(row.series.slug, row.series.name);
+    for (const link of row.topics) topics.set(link.topic.slug, link.topic.name);
+  }
+
+  const toOptions = (values: Map<string, string>): PublicSermonFilterOption[] =>
+    [...values.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es'));
+
+  return {
+    preachers: toOptions(preachers),
+    series: toOptions(series),
+    topics: toOptions(topics),
   };
 }

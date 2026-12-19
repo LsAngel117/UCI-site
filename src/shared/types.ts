@@ -175,6 +175,7 @@ export interface ExternalMedia {
 export interface Sermon {
   id: string;
   title: string;
+  subtitle: string | null;
   slug: string;
   summary: string;
   preacher: Person;

@@ -4,12 +4,11 @@
  *
  * Light browsing surface (rhythm docs/03 §43) with a four-card row on desktop
  * and a single column on mobile. Cards keep consistent image proportions and
- * expose title, scripture, date and a play indicator (docs/04 §12.5).
+ * expose title, preacher, date and a play indicator (docs/04 §12.5).
  *
- * The filter row is rendered as a labeled taxonomy (Todos active) rather than
- * fake buttons: result filtering belongs to the full `/sermones` archive, and
- * shipping inert <button> controls would misrepresent behavior. When the
- * archive route lands, these chips become the real control.
+ * The filter row is interactive: Preacher, Series and Topic menus filter the
+ * latest four sermons in place, and "Todos" clears the active filter. The full
+ * archive with server-side filters and pagination lives at `/sermones`.
  */
 import { Play } from '@lucide/astro';
 import { Image } from 'astro:assets';
@@ -37,6 +36,31 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
   month: 'short',
   year: 'numeric',
 });
+
+const filterLabels = section.filters;
+const filterText = {
+  all: filterLabels[0] ?? 'Todos',
+  preacher: filterLabels[1] ?? 'Predicadores',
+  series: filterLabels[2] ?? 'Series',
+  topic: filterLabels[3] ?? 'Temas',
+};
+const uniquePreachers = [
+  ...new Set(sermons.map((sermon) => sermon.preacher.displayName)),
+].sort((a, b) => a.localeCompare(b, 'es'));
+const seriesMap = new Map<string, string>();
+for (const sermon of sermons) {
+  if (sermon.series) seriesMap.set(sermon.series.slug, sermon.series.name);
+}
+const uniqueSeries = [...seriesMap.entries()].sort((a, b) =>
+  a[1].localeCompare(b[1], 'es'),
+);
+const topicMap = new Map<string, string>();
+for (const sermon of sermons) {
+  for (const topic of sermon.topics) topicMap.set(topic.slug, topic.name);
+}
+const uniqueTopics = [...topicMap.entries()].sort((a, b) =>
+  a[1].localeCompare(b[1], 'es'),
+);
 ---
 
 <Section id="sermones" surface="light" spacing="sm" class="mensajes">
@@ -54,21 +78,90 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
           </div>
         </div>
 
-        {/* Filter taxonomy — static in this phase (see component note). */}
-        <ul class="mensajes__filters" aria-label="Filtros de sermones">
-          {
-            section.filters.map((filter, index) => (
-              <li>
-                <span
-                  class:list={['mensajes__filter', { 'is-active': index === 0 }]}
-                  aria-current={index === 0 ? 'true' : undefined}
-                >
-                  {filter}
-                </span>
-              </li>
-            ))
-          }
-        </ul>
+        <div class="mensajes__filters" data-sermon-filters aria-label="Filtros de sermones">
+          <button
+            type="button"
+            class="mensajes__filter is-active"
+            data-filter-reset
+            aria-pressed="true"
+          >
+            {filterText.all}
+          </button>
+
+          <details class="mensajes__filter-dropdown">
+            <summary class="mensajes__filter" data-filter-summary="preacher">
+              {filterText.preacher}
+            </summary>
+            <ul class="mensajes__filter-menu">
+              {uniquePreachers.length === 0 ? (
+                <li class="mensajes__filter-empty">Sin predicadores</li>
+              ) : (
+                uniquePreachers.map((name) => (
+                  <li>
+                    <button
+                      type="button"
+                      class="mensajes__filter-option"
+                      data-filter-key="preacher"
+                      data-filter-value={name}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </details>
+
+          <details class="mensajes__filter-dropdown">
+            <summary class="mensajes__filter" data-filter-summary="series">
+              {filterText.series}
+            </summary>
+            <ul class="mensajes__filter-menu">
+              {uniqueSeries.length === 0 ? (
+                <li class="mensajes__filter-empty">Sin series cargadas</li>
+              ) : (
+                uniqueSeries.map(([slug, name]) => (
+                  <li>
+                    <button
+                      type="button"
+                      class="mensajes__filter-option"
+                      data-filter-key="series"
+                      data-filter-value={slug}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </details>
+
+          <details class="mensajes__filter-dropdown">
+            <summary class="mensajes__filter" data-filter-summary="topic">
+              {filterText.topic}
+            </summary>
+            <ul class="mensajes__filter-menu">
+              {uniqueTopics.length === 0 ? (
+                <li class="mensajes__filter-empty">Sin temas</li>
+              ) : (
+                uniqueTopics.map(([slug, name]) => (
+                  <li>
+                    <button
+                      type="button"
+                      class="mensajes__filter-option"
+                      data-filter-key="topic"
+                      data-filter-value={slug}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </details>
+        </div>
+
+        <p class="mensajes__filter-status" data-filter-status hidden></p>
       </div>
     </header>
 
@@ -78,10 +171,17 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
           Aún no hay sermones publicados. Vuelve pronto.
         </p>
       ) : (
-    <ul class="mensajes__grid">
+    <>
+    <ul class="mensajes__grid" data-sermon-preview-grid>
       {
         sermons.map((sermon) => (
-          <li class="mensaje">
+          <li
+            class="mensaje"
+            data-sermon-card
+            data-preacher={sermon.preacher.displayName}
+            data-series={sermon.series?.slug ?? ''}
+            data-topics={sermon.topics.map((topic) => topic.slug).join(' ')}
+          >
             <a class="mensaje__link" href={`/sermones/${sermon.slug}`}>
               <div class="mensaje__media">
                 {
@@ -134,10 +234,122 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
         ))
       }
     </ul>
+    <p class="mensajes__empty" data-filter-empty hidden>
+      No hay sermones con ese filtro entre los últimos mensajes.
+    </p>
+    </>
       )
     }
   </Container>
 </Section>
+
+<script>
+  const filtersRoot = document.querySelector<HTMLElement>('[data-sermon-filters]');
+  const previewGrid = document.querySelector<HTMLElement>('[data-sermon-preview-grid]');
+  if (filtersRoot && previewGrid) {
+    const cards = [...previewGrid.querySelectorAll<HTMLElement>('[data-sermon-card]')];
+    const reset = filtersRoot.querySelector<HTMLButtonElement>('[data-filter-reset]');
+    const options = [...filtersRoot.querySelectorAll<HTMLButtonElement>('[data-filter-key]')];
+    const summaries = [...filtersRoot.querySelectorAll<HTMLElement>('[data-filter-summary]')];
+    const status = document.querySelector<HTMLElement>('[data-filter-status]');
+    const empty = document.querySelector<HTMLElement>('[data-filter-empty]');
+    const labels: Record<string, string> = {
+      preacher: 'Predicador',
+      series: 'Serie',
+      topic: 'Tema',
+    };
+    let active: { key: string; value: string; label: string } | null = null;
+
+    const apply = () => {
+      let visible = 0;
+      for (const card of cards) {
+        let matches = true;
+        if (active) {
+          if (active.key === 'preacher') {
+            matches = card.dataset.preacher === active.value;
+          } else if (active.key === 'series') {
+            matches = (card.dataset.series ?? '').split(' ').includes(active.value);
+          } else {
+            matches = (card.dataset.topics ?? '').split(' ').includes(active.value);
+          }
+        }
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      }
+
+      reset?.classList.toggle('is-active', !active);
+      reset?.setAttribute('aria-pressed', String(!active));
+      for (const summary of summaries) {
+        summary.classList.toggle(
+          'is-active',
+          active?.key === summary.dataset.filterSummary,
+        );
+      }
+      for (const option of options) {
+        const isActive = Boolean(
+          active &&
+            option.dataset.filterKey === active.key &&
+            option.dataset.filterValue === active.value,
+        );
+        option.classList.toggle('is-active', isActive);
+        option.setAttribute('aria-pressed', String(isActive));
+      }
+      if (status) {
+        if (active) {
+          status.hidden = false;
+          status.textContent = `${labels[active.key] ?? 'Filtro'}: ${active.label}`;
+        } else {
+          status.hidden = true;
+          status.textContent = '';
+        }
+      }
+      if (empty) empty.hidden = visible > 0;
+    };
+
+    reset?.addEventListener('click', () => {
+      active = null;
+      apply();
+    });
+
+    for (const option of options) {
+      option.addEventListener('click', () => {
+        const key = option.dataset.filterKey ?? '';
+        const value = option.dataset.filterValue ?? '';
+        const label = option.textContent?.trim() ?? value;
+        active =
+          active && active.key === key && active.value === value
+            ? null
+            : { key, value, label };
+        const details = option.closest('details');
+        if (details) details.open = false;
+        apply();
+      });
+    }
+
+    apply();
+  }
+
+  // Close open filter menus when clicking outside or pressing Escape.
+  if (filtersRoot) {
+    document.addEventListener('click', (event) => {
+      const target = event.target as Node | null;
+      for (const details of filtersRoot.querySelectorAll<HTMLDetailsElement>(
+        'details[open]',
+      )) {
+        if (!target || !details.contains(target)) details.open = false;
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      for (const details of filtersRoot.querySelectorAll<HTMLDetailsElement>(
+        'details[open]',
+      )) {
+        details.open = false;
+      }
+    });
+  }
+</script>
 
 <style>
   :global(#sermones) {
@@ -208,6 +420,89 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     color: var(--color-black);
   }
 
+  button.mensajes__filter,
+  summary.mensajes__filter {
+    background-color: transparent;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  button.mensajes__filter.is-active,
+  summary.mensajes__filter.is-active {
+    background-color: var(--color-gold);
+  }
+
+  .mensajes__filter-dropdown {
+    position: relative;
+  }
+
+  .mensajes__filter-dropdown > summary {
+    list-style: none;
+  }
+
+  .mensajes__filter-dropdown > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mensajes__filter-dropdown > summary::marker {
+    content: '';
+  }
+
+  .mensajes__filter-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 30;
+    min-width: 12rem;
+    max-height: 15rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: var(--space-4);
+    list-style: none;
+    border: 1px solid var(--border-on-light);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+    box-shadow: var(--shadow-md);
+  }
+
+  .mensajes__filter-option {
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-navy-ink);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .mensajes__filter-option:hover,
+  .mensajes__filter-option.is-active {
+    background-color: rgba(22, 117, 209, 0.08);
+  }
+
+  .mensajes__filter-option.is-active {
+    color: var(--color-blue-ink);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .mensajes__filter-empty {
+    padding: 0.45rem 0.6rem;
+    color: var(--color-navy-ink);
+    opacity: 0.65;
+    font-size: 0.8125rem;
+  }
+
+  .mensajes__filter-status {
+    margin: 0;
+    color: var(--color-blue-ink);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-medium);
+  }
+
   .mensajes__grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -226,6 +521,10 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
   .mensaje {
     display: flex;
     min-width: 0;
+  }
+
+  .mensaje[hidden] {
+    display: none;
   }
 
   .mensaje__link {

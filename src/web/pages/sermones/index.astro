@@ -1,18 +1,14 @@
 ---
 /**
- * /sermones — sermon archive (mockup-approved composition).
+ * /sermones — sermon archive (mockup-approved composition, CMS-connected).
  *
  * Sections:
  * 1. Cinematic hero over the approved worship photograph.
- * 2. Featured latest sermon with the preacher placeholder and pull quotes.
- * 3. Light archive surface: category chips, search, sort and sermon cards.
- * 4. Featured series band.
+ * 2. Featured latest sermon (only when the CMS has a published sermon).
+ * 3. Light archive surface: real filters (preacher, series, topic, search,
+ *    dates, sort) and server-rendered pagination — 6 sermons per page.
+ * 4. Featured series band (only when a series has published sermons).
  * 5. Final invitation over the supplied Bible/globe background.
- *
- * The hero reuses the approved worship image because it is the same photograph
- * shown in the mockup. The preacher portrait, card covers and series image are
- * intentionally styled placeholders until the real assets are added. Product
- * copy is transcribed verbatim from the approved mockup.
  */
 import {
   ArrowRight,
@@ -25,8 +21,9 @@ import {
   UserRound,
 } from '@lucide/astro';
 import { Image } from 'astro:assets';
+import type { PublicSermonDto } from '@shared/cms';
 import { getChurchProfile, getNavigation } from '../../data/site';
-import { getSermonsArchive } from '../../data/content';
+import { getSermonFilters, getSermonsArchive } from '../../data/content';
 import { formatStoryDate } from '../../lib/format';
 import { buildStaticPageJsonLd } from '../../lib/seo';
 import ContentLayout from '../../layouts/ContentLayout.astro';
@@ -38,44 +35,51 @@ import SermonNotesModal from '../../components/content/SermonNotesModal.astro';
 import heroImage from '../../assets/home/hero-worship.png';
 import ctaImage from '../../assets/sermones/la-palabra-sigue-fondo.webp';
 
-const [church, navigation, latestResult] = await Promise.all([
-  getChurchProfile(),
-  getNavigation(),
-  getSermonsArchive({
-    page: 1,
-    limit: 1,
-    sort: 'sermonDate',
-    order: 'desc',
-  }),
-]);
+const PAGE_SIZE = 6;
+
+const rawParams = Astro.url.searchParams;
+const cleanParam = (value: string | null): string | undefined => {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : undefined;
+};
+const isDateInput = (value: string | undefined): value is string =>
+  Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+
+const search = cleanParam(rawParams.get('search'));
+const preacher = cleanParam(rawParams.get('preacher'));
+const series = cleanParam(rawParams.get('series'));
+const topic = cleanParam(rawParams.get('topic'));
+const fromRaw = cleanParam(rawParams.get('from'));
+const toRaw = cleanParam(rawParams.get('to'));
+const from = isDateInput(fromRaw) ? fromRaw : undefined;
+const to = isDateInput(toRaw) ? toRaw : undefined;
+const sortParam = cleanParam(rawParams.get('sort'));
+const sort = sortParam === 'oldest' ? 'oldest' : 'recent';
+const order = sort === 'oldest' ? 'asc' : 'desc';
+const pageRaw = Number.parseInt(rawParams.get('page') ?? '1', 10);
+const requestedPage = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+
+const [church, navigation, latestResult, archiveResult, filterOptions] =
+  await Promise.all([
+    getChurchProfile(),
+    getNavigation(),
+    getSermonsArchive({ page: 1, limit: 1, sort: 'sermonDate', order: 'desc' }),
+    getSermonsArchive({
+      page: requestedPage,
+      limit: PAGE_SIZE,
+      sort: 'sermonDate',
+      order,
+      ...(search ? { search } : {}),
+      ...(preacher ? { preacher } : {}),
+      ...(series ? { series } : {}),
+      ...(topic ? { topic } : {}),
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+    }),
+    getSermonFilters(),
+  ]);
 
 const cmsLatest = latestResult.status === 'ok' ? latestResult.data[0] : null;
-
-const title = 'Sermones | Iglesia UCI';
-const description =
-  'Escucha la Palabra y vive la Palabra. En cada mensaje encontramos dirección, esperanza y una invitación a crecer en Cristo.';
-const siteUrl = (Astro.site ?? new URL(Astro.url.origin)).href;
-const jsonLd = buildStaticPageJsonLd({
-  name: 'Sermones',
-  description,
-  path: '/sermones',
-  siteUrl,
-});
-
-const fallbackLatestSermon = {
-  title: 'De la sombra a la gloria',
-  slug: 'de-la-sombra-a-la-gloria',
-  scripture: 'Juan 11:4',
-  preacher: 'Juan',
-  date: '31 AGO 2026',
-  description:
-    'Un mensaje poderoso sobre la esperanza de Cristo, que nos llama a salir de la oscuridad y caminar en Su luz.',
-  coverImageUrl: null as string | null,
-  coverImageAlt: null as string | null,
-  notesUrl: null as string | null,
-  notesContent: null as string | null,
-};
-
 const latestSermon = cmsLatest
   ? {
       title: cmsLatest.title,
@@ -95,59 +99,127 @@ const latestSermon = cmsLatest
       notesUrl: cmsLatest.notesUrl,
       notesContent: cmsLatest.notesContent,
     }
-  : fallbackLatestSermon;
-const latestHasNotes = Boolean(latestSermon.notesUrl || latestSermon.notesContent);
+  : null;
+const latestHasNotes = Boolean(
+  latestSermon?.notesUrl || latestSermon?.notesContent,
+);
 
-const sermons = [
-  {
-    title: 'De la sombra a la gloria',
-    slug: 'de-la-sombra-a-la-gloria',
-    scripture: 'Juan 11:4',
-    preacher: 'Juan',
-    date: '31 AGO 2026',
-    dateIso: '2026-08-31',
-  },
-  {
-    title: 'La fe que vence',
-    slug: 'la-fe-que-vence',
-    scripture: 'Marcos 5:36',
-    preacher: 'Juan',
-    date: '24 AGO 2026',
-    dateIso: '2026-08-24',
-  },
-  {
-    title: 'El propósito de Dios',
-    slug: 'el-proposito-de-dios',
-    scripture: 'Jeremías 29:11',
-    preacher: 'Ana Torres',
-    date: '17 AGO 2026',
-    dateIso: '2026-08-17',
-  },
-  {
-    title: 'No te rindas',
-    slug: 'no-te-rindas',
-    scripture: 'Gálatas 6:9',
-    preacher: 'Juan',
-    date: '10 AGO 2026',
-    dateIso: '2026-08-10',
-  },
-  {
-    title: 'Cuando avanzar exige soltar',
-    slug: 'cuando-avanzar-exige-soltar',
-    scripture: '2 Reyes 3:16-20',
-    preacher: 'Carlos Méndez',
-    date: '03 AGO 2026',
-    dateIso: '2026-08-03',
-  },
-  {
-    title: 'Una vida de oración',
-    slug: 'una-vida-de-oracion',
-    scripture: '1 Tesalonicenses 5:17',
-    preacher: 'Ana Torres',
-    date: '27 JUL 2026',
-    dateIso: '2026-07-27',
-  },
+const archiveAvailable = archiveResult.status === 'ok';
+const sermons: PublicSermonDto[] = archiveAvailable ? archiveResult.data : [];
+const meta = archiveAvailable ? archiveResult.meta : null;
+const currentPage = meta?.page ?? requestedPage;
+const totalPages = meta?.totalPages ?? 0;
+const hasFilters = Boolean(search || preacher || series || topic || from || to);
+
+const preachers = filterOptions.preachers;
+const seriesOptions = filterOptions.series;
+const topics = filterOptions.topics;
+const activePreacher =
+  preachers.find((option) => option.value === preacher)?.label ?? preacher;
+const activeSeries =
+  seriesOptions.find((option) => option.value === series)?.label ?? series;
+const activeTopic =
+  topics.find((option) => option.value === topic)?.label ?? topic;
+const featuredSeries = seriesOptions[0] ?? null;
+
+const months = [
+  'ENE',
+  'FEB',
+  'MAR',
+  'ABR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AGO',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DIC',
 ];
+const shortDate = (value: string | undefined): string | undefined => {
+  if (!value) return undefined;
+  const [, month, day] = value.split('-');
+  return `${day} ${months[Number(month) - 1]}`;
+};
+const fromLabel = shortDate(from);
+const toLabel = shortDate(to);
+const dateSummary =
+  fromLabel && toLabel
+    ? `${fromLabel} – ${toLabel}`
+    : fromLabel
+      ? `Desde ${fromLabel}`
+      : toLabel
+        ? `Hasta ${toLabel}`
+        : 'Filtrar por fechas';
+
+function buildArchiveHref(
+  overrides: Record<string, string | number | undefined>,
+): string {
+  const base: Record<string, string | number | undefined> = {
+    search,
+    preacher,
+    series,
+    topic,
+    from,
+    to,
+    sort: sort === 'oldest' ? 'oldest' : undefined,
+    ...overrides,
+  };
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(base)) {
+    if (value !== undefined && value !== null && String(value).length > 0) {
+      params.set(key, String(value));
+    }
+  }
+  const query = params.toString();
+  return `/sermones${query ? `?${query}` : ''}#explora`;
+}
+
+const clearAllHref = buildArchiveHref({
+  search: undefined,
+  preacher: undefined,
+  series: undefined,
+  topic: undefined,
+  from: undefined,
+  to: undefined,
+  sort: undefined,
+  page: undefined,
+});
+
+function pageWindow(current: number, total: number): Array<number | null> {
+  if (total <= 1) return total === 1 ? [1] : [];
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const pages: Array<number | null> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push(null);
+  for (let page = start; page <= end; page += 1) pages.push(page);
+  if (end < total - 1) pages.push(null);
+  pages.push(total);
+  return pages;
+}
+const pageNumbers = pageWindow(currentPage, totalPages);
+
+const formatCardDate = (iso: string | null): string => {
+  if (!iso) return '';
+  const formatted = formatStoryDate(iso);
+  return formatted ? formatted.toUpperCase().replace('.', '') : '';
+};
+const preacherLabel = (sermon: PublicSermonDto): string =>
+  sermon.preacher?.displayName ??
+  sermon.preacherName ??
+  'Predicador por confirmar';
+
+const title = 'Sermones | Iglesia UCI';
+const description =
+  'Escucha la Palabra y vive la Palabra. En cada mensaje encontramos dirección, esperanza y una invitación a crecer en Cristo.';
+const siteUrl = (Astro.site ?? new URL(Astro.url.origin)).href;
+const jsonLd = buildStaticPageJsonLd({
+  name: 'Sermones',
+  description,
+  path: '/sermones',
+  siteUrl,
+});
 ---
 
 <ContentLayout
@@ -209,6 +281,7 @@ const sermons = [
     {/* =================================================================
         Latest sermon
         ================================================================= */}
+    {latestSermon && (
     <section class="ultimo" aria-labelledby="ultimo-title">
       <div class="ultimo__glow" aria-hidden="true"></div>
 
@@ -288,13 +361,14 @@ const sermons = [
         <div class="ultimo__fade" aria-hidden="true"></div>
       </div>
     </section>
+    )}
 
-    {latestHasNotes && (
+    {latestSermon && latestHasNotes && (
       <SermonNotesModal
-        title={latestSermon.title}
-        slug={latestSermon.slug}
-        notesUrl={latestSermon.notesUrl}
-        notesContent={latestSermon.notesContent}
+        title={latestSermon?.title ?? ''}
+        slug={latestSermon?.slug ?? ''}
+        notesUrl={latestSermon?.notesUrl}
+        notesContent={latestSermon?.notesContent}
       />
     )}
 
@@ -314,14 +388,138 @@ const sermons = [
         </div>
 
         <div class="explora__toolbar">
-          <div class="explora__tabs" aria-label="Categorías de sermones">
-            <span class="explora__tab is-active">Todos</span>
-            <span class="explora__tab">Predicadores</span>
-            <span class="explora__tab">Series</span>
-            <span class="explora__tab">Temas</span>
+          <div class="explora__tabs" aria-label="Filtrar sermones">
+            <a
+              class:list={['explora__tab', { 'is-active': !hasFilters }]}
+              href={clearAllHref}
+              aria-current={!hasFilters ? 'true' : undefined}
+            >
+              Todos
+            </a>
+
+            <details class="explora__filter">
+              <summary
+                class:list={['explora__tab', { 'is-active': Boolean(preacher) }]}
+              >
+                {preacher ? activePreacher : 'Predicadores'}
+              </summary>
+              <ul class="explora__filter-menu">
+                {preacher && (
+                  <li>
+                    <a href={buildArchiveHref({ preacher: undefined, page: undefined })}>
+                      Quitar filtro
+                    </a>
+                  </li>
+                )}
+                {preachers.length === 0 ? (
+                  <li class="explora__filter-empty">
+                    No hay predicadores publicados.
+                  </li>
+                ) : (
+                  preachers.map((option) => (
+                    <li>
+                      <a
+                        class:list={{ 'is-active': option.value === preacher }}
+                        href={buildArchiveHref({
+                          preacher: option.value,
+                          page: undefined,
+                        })}
+                      >
+                        {option.label}
+                      </a>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </details>
+
+            <details class="explora__filter">
+              <summary
+                class:list={['explora__tab', { 'is-active': Boolean(series) }]}
+              >
+                {series ? activeSeries : 'Series'}
+              </summary>
+              <ul class="explora__filter-menu">
+                {series && (
+                  <li>
+                    <a href={buildArchiveHref({ series: undefined, page: undefined })}>
+                      Quitar filtro
+                    </a>
+                  </li>
+                )}
+                {seriesOptions.length === 0 ? (
+                  <li class="explora__filter-empty">
+                    Todavía no hay series publicadas.
+                  </li>
+                ) : (
+                  seriesOptions.map((option) => (
+                    <li>
+                      <a
+                        class:list={{ 'is-active': option.value === series }}
+                        href={buildArchiveHref({
+                          series: option.value,
+                          page: undefined,
+                        })}
+                      >
+                        {option.label}
+                      </a>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </details>
+
+            <details class="explora__filter">
+              <summary
+                class:list={['explora__tab', { 'is-active': Boolean(topic) }]}
+              >
+                {topic ? activeTopic : 'Temas'}
+              </summary>
+              <ul class="explora__filter-menu">
+                {topic && (
+                  <li>
+                    <a href={buildArchiveHref({ topic: undefined, page: undefined })}>
+                      Quitar filtro
+                    </a>
+                  </li>
+                )}
+                {topics.length === 0 ? (
+                  <li class="explora__filter-empty">
+                    No hay temas publicados.
+                  </li>
+                ) : (
+                  topics.map((option) => (
+                    <li>
+                      <a
+                        class:list={{ 'is-active': option.value === topic }}
+                        href={buildArchiveHref({
+                          topic: option.value,
+                          page: undefined,
+                        })}
+                      >
+                        {option.label}
+                      </a>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </details>
           </div>
 
-          <div class="explora__controls">
+          <form
+            class="explora__controls"
+            method="get"
+            action="/sermones#explora"
+            data-sermon-filter-form
+          >
+            {preacher && (
+              <input type="hidden" name="preacher" value={preacher ?? ''} />
+            )}
+            {series && (
+              <input type="hidden" name="series" value={series ?? ''} />
+            )}
+            {topic && <input type="hidden" name="topic" value={topic ?? ''} />}
+
             <div class="explora__search">
               <Search size={17} stroke-width={1.7} aria-hidden="true" />
               <label class="visually-hidden" for="sermon-search">
@@ -329,10 +527,11 @@ const sermons = [
               </label>
               <input
                 id="sermon-search"
+                name="search"
                 type="search"
                 placeholder="Buscar un mensaje..."
                 autocomplete="off"
-                data-sermon-search
+                value={search ?? ''}
               />
             </div>
 
@@ -340,17 +539,29 @@ const sermons = [
               <label class="visually-hidden" for="sermon-sort">
                 Ordenar sermones
               </label>
-              <select id="sermon-sort" data-sermon-sort>
-                <option value="recent">Más recientes</option>
-                <option value="oldest">Más antiguos</option>
+              <select id="sermon-sort" name="sort">
+                <option value="recent" selected={sort === 'recent'}>
+                  Más recientes
+                </option>
+                <option value="oldest" selected={sort === 'oldest'}>
+                  Más antiguos
+                </option>
               </select>
               <ChevronDown size={16} stroke-width={1.7} aria-hidden="true" />
             </div>
 
-            <details class="explora__dates" data-date-filter>
-              <summary class="explora__date-toggle">
+            <details
+              class="explora__dates"
+              open={Boolean(from || to) ? true : undefined}
+            >
+              <summary
+                class:list={[
+                  'explora__date-toggle',
+                  { 'is-active': Boolean(from || to) },
+                ]}
+              >
                 <CalendarDays size={16} stroke-width={1.6} aria-hidden="true" />
-                <span data-date-label>Filtrar por fechas</span>
+                <span>{dateSummary}</span>
               </summary>
 
               <div class="explora__date-panel">
@@ -359,22 +570,24 @@ const sermons = [
                     <span>Desde</span>
                     <input
                       id="sermon-from"
+                      name="from"
                       type="date"
-                      data-sermon-from
+                      value={from ?? ''}
                     />
                   </label>
                   <label class="explora__date-field" for="sermon-to">
                     <span>Hasta</span>
-                    <input id="sermon-to" type="date" data-sermon-to />
+                    <input
+                      id="sermon-to"
+                      name="to"
+                      type="date"
+                      value={to ?? ''}
+                    />
                   </label>
                 </div>
 
                 <div class="explora__date-actions">
-                  <button
-                    type="button"
-                    class="explora__date-apply"
-                    data-date-apply
-                  >
+                  <button type="submit" class="explora__date-apply">
                     Aplicar
                   </button>
                   <button
@@ -388,27 +601,54 @@ const sermons = [
               </div>
             </details>
 
-          </div>
+            <button type="submit" class="visually-hidden">
+              Aplicar filtros
+            </button>
+          </form>
         </div>
 
-        <ul class="sermon-grid" data-sermon-grid>
-          {
-            sermons.map((sermon, index) => (
-              <li
-                class="sermon-card"
-                data-sermon
-                data-search={`${sermon.title} ${sermon.scripture} ${sermon.preacher}`.toLowerCase()}
-                data-date={sermon.dateIso}
-              >
-                <a
-                  class="sermon-card__link"
-                  href={`/sermones/${sermon.slug}`}
-                >
-                  <div class={`sermon-card__media sermon-card__media--${index + 1}`}>
-                    <span class="sermon-card__pending" aria-hidden="true">
-                      <ImageIcon size={22} stroke-width={1.4} />
-                      <span>Imagen pendiente</span>
-                    </span>
+        <div class="explora__results" data-sermon-results>
+        {hasFilters && (
+          <p class="explora__active-filters">
+            <span class="explora__active-label">Filtros activos:</span>
+            {preacher && <span>Predicador: {activePreacher}</span>}
+            {series && <span>Serie: {activeSeries}</span>}
+            {topic && <span>Tema: {activeTopic}</span>}
+            {search && <span>Búsqueda: “{search}”</span>}
+            {(from || to) && <span>Fechas: {dateSummary}</span>}
+            <a href={clearAllHref}>Limpiar filtros</a>
+          </p>
+        )}
+
+        {sermons.length === 0 ? (
+          <p class="sermon-empty">
+            {!archiveAvailable
+              ? 'No pudimos cargar los sermones en este momento. Intenta de nuevo en unos minutos.'
+              : hasFilters
+                ? 'No encontramos mensajes con esos filtros.'
+                : 'Aún no hay sermones publicados. Vuelve pronto.'}
+          </p>
+        ) : (
+          <ul class="sermon-grid">
+            {sermons.map((sermon) => (
+              <li class="sermon-card">
+                <a class="sermon-card__link" href={`/sermones/${sermon.slug}`}>
+                  <div class="sermon-card__media">
+                    {sermon.coverImageUrl ? (
+                      <img
+                        class="sermon-card__image"
+                        src={sermon.coverImageUrl}
+                        alt={sermon.coverImageAlt ?? ''}
+                        aria-hidden={sermon.coverImageAlt ? undefined : 'true'}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <span class="sermon-card__pending" aria-hidden="true">
+                        <ImageIcon size={22} stroke-width={1.4} />
+                        <span>Imagen pendiente</span>
+                      </span>
+                    )}
                     <span class="sermon-card__play" aria-hidden="true">
                       <Play size={17} stroke-width={1.8} fill="currentColor" />
                     </span>
@@ -417,14 +657,21 @@ const sermons = [
                   <div class="sermon-card__body">
                     <h3 class="sermon-card__title">{sermon.title}</h3>
                     <div class="sermon-card__meta">
-                      <span class="sermon-card__scripture">
-                        {sermon.scripture}
-                      </span>
-                      <span class="sermon-card__separator" aria-hidden="true">
-                        |
-                      </span>
+                      {sermon.scriptureReference && (
+                        <>
+                          <span class="sermon-card__scripture">
+                            {sermon.scriptureReference}
+                          </span>
+                          <span
+                            class="sermon-card__separator"
+                            aria-hidden="true"
+                          >
+                            |
+                          </span>
+                        </>
+                      )}
                       <span class="sermon-card__preacher">
-                        {sermon.preacher}
+                        {preacherLabel(sermon)}
                       </span>
                       <span class="sermon-card__date">
                         <CalendarDays
@@ -432,36 +679,63 @@ const sermons = [
                           stroke-width={1.6}
                           aria-hidden="true"
                         />
-                        {sermon.date}
+                        {formatCardDate(sermon.sermonDate ?? sermon.publishedAt)}
                       </span>
                     </div>
                   </div>
                 </a>
               </li>
-            ))
-          }
-        </ul>
+            ))}
+          </ul>
+        )}
 
-        <p class="sermon-empty" data-sermon-empty hidden>
-          No encontramos mensajes con esos filtros.
-        </p>
-
-        <nav class="pagination" aria-label="Paginación de sermones">
-          <span class="pagination__page is-active" aria-current="page">1</span>
-          <span class="pagination__page">2</span>
-          <span class="pagination__page">3</span>
-          <span class="pagination__ellipsis" aria-hidden="true">...</span>
-          <span class="pagination__next">
-            Siguiente
-            <ArrowRight size={15} stroke-width={1.7} aria-hidden="true" />
-          </span>
-        </nav>
+        {meta && meta.totalPages > 1 && (
+          <nav class="pagination" aria-label="Paginación de sermones">
+            {currentPage > 1 && (
+              <a
+                class="pagination__prev"
+                href={buildArchiveHref({ page: currentPage - 1 })}
+              >
+                Anterior
+              </a>
+            )}
+            {pageNumbers.map((number) =>
+              number === null ? (
+                <span class="pagination__ellipsis" aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <a
+                  class:list={[
+                    'pagination__page',
+                    { 'is-active': number === currentPage },
+                  ]}
+                  aria-current={number === currentPage ? 'page' : undefined}
+                  href={buildArchiveHref({ page: number })}
+                >
+                  {number}
+                </a>
+              ),
+            )}
+            {currentPage < meta.totalPages && (
+              <a
+                class="pagination__next"
+                href={buildArchiveHref({ page: currentPage + 1 })}
+              >
+                Siguiente
+                <ArrowRight size={15} stroke-width={1.7} aria-hidden="true" />
+              </a>
+            )}
+          </nav>
+        )}
+        </div>
       </Container>
     </section>
 
     {/* =================================================================
         Featured series
         ================================================================= */}
+    {featuredSeries && (
     <section class="serie" aria-labelledby="serie-title">
       <div class="serie__media" aria-hidden="true">
         <div class="serie__glow"></div>
@@ -474,16 +748,26 @@ const sermons = [
 
       <Container>
         <div class="serie__content">
-          <SectionLabel accent="gold" withRule>Serie destacada:</SectionLabel>
+          <SectionLabel accent="gold" withRule>Serie</SectionLabel>
           <h2 id="serie-title" class="serie__title font-display">
-            Caminando en fe
+            {featuredSeries.label}
           </h2>
           <p class="serie__text">
-            Una serie para fortalecer tu fe y seguir a Cristo.
+            Explora todos los mensajes de esta serie.
           </p>
+          <div class="serie__action">
+            <Button
+              href={`/sermones?series=${encodeURIComponent(featuredSeries.value)}#explora`}
+              variant="secondary"
+              arrow
+            >
+              Ver serie
+            </Button>
+          </div>
         </div>
       </Container>
     </section>
+    )}
 
     {/* =================================================================
         Final invitation
@@ -526,119 +810,143 @@ const sermons = [
 </ContentLayout>
 
 <script>
-  const grid = document.querySelector<HTMLUListElement>('[data-sermon-grid]');
-  const search = document.querySelector<HTMLInputElement>(
-    '[data-sermon-search]',
-  );
-  const sort = document.querySelector<HTMLSelectElement>('[data-sermon-sort]');
-  const dateFilter = document.querySelector<HTMLDetailsElement>(
-    '[data-date-filter]',
-  );
-  const dateToggle = document.querySelector<HTMLElement>(
-    '.explora__date-toggle',
-  );
-  const dateLabel = document.querySelector<HTMLElement>('[data-date-label]');
-  const from = document.querySelector<HTMLInputElement>('[data-sermon-from]');
-  const to = document.querySelector<HTMLInputElement>('[data-sermon-to]');
-  const applyDates = document.querySelector<HTMLButtonElement>(
-    '[data-date-apply]',
-  );
-  const clearDates = document.querySelector<HTMLButtonElement>(
-    '[data-date-clear]',
-  );
-  const empty = document.querySelector<HTMLParagraphElement>(
-    '[data-sermon-empty]',
+  const form = document.querySelector<HTMLFormElement>(
+    '[data-sermon-filter-form]',
   );
 
-  if (grid && search && sort && from && to) {
-    const cards = [...grid.querySelectorAll<HTMLLIElement>('[data-sermon]')];
+  if (form) {
+    const results = document.querySelector<HTMLElement>(
+      '[data-sermon-results]',
+    );
 
-    const apply = () => {
-      const query = search.value.trim().toLowerCase();
-      const fromValue = from.value;
-      const toValue = to.value;
-      let visible = 0;
-
-      for (const card of cards) {
-        const date = card.dataset.date ?? '';
-        const matchesQuery =
-          query.length === 0 ||
-          (card.dataset.search ?? '').includes(query);
-        const matchesDate =
-          (!fromValue || date >= fromValue) &&
-          (!toValue || date <= toValue);
-        const matches = matchesQuery && matchesDate;
-        card.hidden = !matches;
-        if (matches) visible += 1;
+    const buildUrl = (): string => {
+      const data = new FormData(form);
+      const params = new URLSearchParams();
+      for (const [key, value] of data.entries()) {
+        const text = typeof value === 'string' ? value.trim() : '';
+        if (text.length === 0) continue;
+        if (key === 'sort' && text === 'recent') continue;
+        params.set(key, text);
       }
+      const query = params.toString();
+      return `/sermones${query ? `?${query}` : ''}`;
+    };
 
-      const ordered = [...cards].sort((a, b) => {
-        const aDate = a.dataset.date ?? '';
-        const bDate = b.dataset.date ?? '';
-        return sort.value === 'oldest'
-          ? aDate.localeCompare(bDate)
-          : bDate.localeCompare(aDate);
-      });
+    const navigate = () => {
+      window.location.assign(`${buildUrl()}#explora`);
+    };
 
-      for (const card of ordered) grid.append(card);
+    let controller: AbortController | null = null;
+    let requestId = 0;
 
-      if (empty) empty.hidden = visible > 0;
-      dateToggle?.classList.toggle(
-        'is-active',
-        Boolean(fromValue || toValue),
-      );
+    const liveSearch = async () => {
+      if (!results) {
+        navigate();
+        return;
+      }
+      const url = buildUrl();
+      controller?.abort();
+      controller = new AbortController();
+      const id = ++requestId;
+      results.setAttribute('aria-busy', 'true');
+      try {
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: 'text/html' },
+        });
+        if (!response.ok) throw new Error(`Search failed (${response.status})`);
+        const html = await response.text();
+        if (id !== requestId) return;
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const nextResults = doc.querySelector<HTMLElement>(
+          '[data-sermon-results]',
+        );
+        if (!nextResults) throw new Error('Search results missing');
+        results.innerHTML = nextResults.innerHTML;
 
-      if (dateLabel) {
-        const months = [
-          'ENE',
-          'FEB',
-          'MAR',
-          'ABR',
-          'MAY',
-          'JUN',
-          'JUL',
-          'AGO',
-          'SEP',
-          'OCT',
-          'NOV',
-          'DIC',
-        ];
-        const format = (value: string) => {
-          if (!value) return '';
-          const [, month, day] = value.split('-');
-          return `${day} ${months[Number(month) - 1]}`;
-        };
-
-        if (fromValue && toValue) {
-          dateLabel.textContent = `${format(fromValue)} – ${format(toValue)}`;
-        } else if (fromValue) {
-          dateLabel.textContent = `Desde ${format(fromValue)}`;
-        } else if (toValue) {
-          dateLabel.textContent = `Hasta ${format(toValue)}`;
-        } else {
-          dateLabel.textContent = 'Filtrar por fechas';
+        const nextTodos = doc.querySelector<HTMLAnchorElement>(
+          '.explora__tabs > a.explora__tab',
+        );
+        const currentTodos = document.querySelector<HTMLAnchorElement>(
+          '.explora__tabs > a.explora__tab',
+        );
+        if (nextTodos && currentTodos) {
+          currentTodos.classList.toggle(
+            'is-active',
+            nextTodos.classList.contains('is-active'),
+          );
+          if (nextTodos.hasAttribute('aria-current')) {
+            currentTodos.setAttribute('aria-current', 'true');
+          } else {
+            currentTodos.removeAttribute('aria-current');
+          }
         }
+
+        window.history.replaceState(null, '', `${url}#explora`);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        // Fall back to a normal navigation only if the live request fails.
+        navigate();
+      } finally {
+        if (id === requestId) results.removeAttribute('aria-busy');
       }
     };
 
-    search.addEventListener('input', apply);
-    sort.addEventListener('change', apply);
-    from.addEventListener('change', apply);
-    to.addEventListener('change', apply);
-
-    applyDates?.addEventListener('click', () => {
-      apply();
-      if (dateFilter) dateFilter.open = false;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      navigate();
     });
 
-    clearDates?.addEventListener('click', () => {
-      from.value = '';
-      to.value = '';
-      apply();
+    const sort = form.querySelector<HTMLSelectElement>('select[name="sort"]');
+    sort?.addEventListener('change', navigate);
+
+    const search = form.querySelector<HTMLInputElement>(
+      'input[name="search"]',
+    );
+    let timer: number | undefined;
+    search?.addEventListener('input', () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void liveSearch(), 350);
+    });
+    search?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      window.clearTimeout(timer);
+      void liveSearch();
     });
 
-    apply();
+    const clear = form.querySelector<HTMLButtonElement>('[data-date-clear]');
+    clear?.addEventListener('click', () => {
+      const fromInput = form.querySelector<HTMLInputElement>(
+        'input[name="from"]',
+      );
+      const toInput = form.querySelector<HTMLInputElement>('input[name="to"]');
+      if (fromInput) fromInput.value = '';
+      if (toInput) toInput.value = '';
+      navigate();
+    });
   }
+
+  // Close open filter/date menus when clicking outside or pressing Escape.
+  document.addEventListener('click', (event) => {
+    const target = event.target as Node | null;
+    for (const details of document.querySelectorAll<HTMLDetailsElement>(
+      '#explora details[open]',
+    )) {
+      if (!target || !details.contains(target)) details.open = false;
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const details of document.querySelectorAll<HTMLDetailsElement>(
+      '#explora details[open]',
+    )) {
+      details.open = false;
+    }
+  });
 </script>
 
 <style>
@@ -1103,6 +1411,74 @@ const sermons = [
     font-weight: var(--font-weight-semibold);
   }
 
+  a.explora__tab,
+  summary.explora__tab {
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .explora__filter {
+    position: relative;
+  }
+
+  .explora__filter > summary {
+    list-style: none;
+  }
+
+  .explora__filter > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .explora__filter > summary::marker {
+    content: '';
+  }
+
+  .explora__filter[open] > summary {
+    border-color: rgba(11, 18, 32, 0.3);
+  }
+
+  .explora__filter-menu {
+    position: absolute;
+    top: calc(100% + var(--space-8));
+    left: 0;
+    z-index: 30;
+    min-width: 12rem;
+    max-height: 16rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: var(--space-4);
+    list-style: none;
+    border: 1px solid rgba(11, 18, 32, 0.14);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white-pure);
+    box-shadow: var(--shadow-md);
+  }
+
+  .explora__filter-menu a {
+    display: block;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--radius-sm);
+    color: var(--sermons-ink);
+    font-size: var(--font-size-body-small);
+    text-decoration: none;
+  }
+
+  .explora__filter-menu a:hover,
+  .explora__filter-menu a.is-active {
+    background-color: rgba(22, 117, 209, 0.08);
+  }
+
+  .explora__filter-menu a.is-active {
+    color: var(--sermons-blue);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .explora__filter-empty {
+    padding: 0.45rem 0.6rem;
+    color: var(--sermons-soft);
+    font-size: var(--font-size-body-small);
+  }
+
   .explora__controls {
     display: flex;
     flex-wrap: wrap;
@@ -1321,6 +1697,41 @@ const sermons = [
     opacity: 1;
   }
 
+  .explora__results {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .explora__results[aria-busy='true'] {
+    opacity: 0.6;
+  }
+
+  .explora__active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+    margin: var(--space-16) 0 0;
+    color: var(--sermons-ink);
+    font-size: var(--font-size-body-small);
+  }
+
+  .explora__active-label {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .explora__active-filters > span:not(.explora__active-label) {
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-pill);
+    background-color: rgba(11, 18, 32, 0.06);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .explora__active-filters a {
+    color: var(--sermons-blue);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: underline;
+  }
+
   .sermon-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1402,6 +1813,17 @@ const sermons = [
     background:
       radial-gradient(circle at 60% 38%, rgba(91, 184, 245, 0.2), transparent 50%),
       linear-gradient(135deg, #1c1b18, #0b0c0e);
+  }
+
+  .sermon-card__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  .sermon-card__link:hover .sermon-card__image {
+    transform: scale(1.04);
   }
 
   .sermon-card__pending {
@@ -1491,6 +1913,29 @@ const sermons = [
     font-size: var(--font-size-body-small);
   }
 
+  .pagination a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pagination__page:hover,
+  .pagination__prev:hover,
+  .pagination__next:hover {
+    background-color: rgba(11, 18, 32, 0.06);
+  }
+
+  .pagination__page.is-active:hover {
+    background-color: var(--color-gold);
+  }
+
+  .pagination__prev {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-right: var(--space-8);
+    font-weight: var(--font-weight-medium);
+  }
+
   .pagination__page {
     display: inline-flex;
     align-items: center;
@@ -1575,6 +2020,10 @@ const sermons = [
     align-items: flex-start;
     gap: var(--space-8);
     max-width: 36rem;
+  }
+
+  .serie__action {
+    margin-top: var(--space-8);
   }
 
   .serie__title {
@@ -1857,7 +2306,8 @@ const sermons = [
 
   @media (prefers-reduced-motion: reduce) {
     .hero__link:hover :global(svg),
-    .sermon-card__link:hover {
+    .sermon-card__link:hover,
+    .sermon-card__link:hover .sermon-card__image {
       transform: none;
     }
   }

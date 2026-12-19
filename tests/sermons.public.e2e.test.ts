@@ -297,6 +297,7 @@ describe(
         });
         const published = await createSermon(app, cookie, {
           title: 'PúblicoE2E Sermón Visible',
+          subtitle: 'Una esperanza firme',
           slug: 'public-e2e-published',
           description: 'Un mensaje publicado.',
           preacherName: 'Predicador Legacy',
@@ -323,6 +324,7 @@ describe(
           (sermon) => sermon.slug === 'public-e2e-published',
         );
         assert.ok(item);
+        assert.equal(item.subtitle, 'Una esperanza firme');
         // Only public fields: no internal author/version/lifecycle columns.
         assert.equal('createdById' in item, false);
         assert.equal('updatedById' in item, false);
@@ -342,6 +344,10 @@ describe(
         assert.equal(
           detail.json<JsonEnvelope>().data.title,
           'PúblicoE2E Sermón Visible',
+        );
+        assert.equal(
+          detail.json<JsonEnvelope>().data.subtitle,
+          'Una esperanza firme',
         );
 
         // Logged-in requests get the same public view (no admin fields leak).
@@ -575,6 +581,159 @@ describe(
           const invalid = await getPublic(app, url);
           assert.equal(invalid.statusCode, 400, `${url} -> ${invalid.body}`);
           assert.equal(publicErrorCode(invalid.body), 'VALIDATION_ERROR');
+        }
+      } finally {
+        await app.close();
+      }
+    });
+
+    test('filters by series and topic, exposes filter options and relates by preacher', async () => {
+      const app = makeApp();
+      try {
+        const cookie = await login(app, ADMIN_EMAIL);
+        const person = await createPerson(app, cookie, {
+          firstName: 'Public',
+          lastName: 'E2E Relacion Predicador',
+        });
+        const series = await createSeries(app, cookie, {
+          name: 'Public E2E Serie Filtro',
+        });
+        const topic = await createTopic(app, cookie, {
+          name: 'Public E2E Tema Filtro',
+        });
+
+        const inSeries = await createSermon(app, cookie, {
+          title: 'PúblicoE2EFiltroSerie A',
+          slug: 'public-e2e-filter-series-a',
+          preacherId: person.id,
+          seriesId: series.id,
+          topicIds: [topic.id],
+          sermonDate: '2032-01-03',
+        });
+        await publish(app, cookie, String(inSeries.id));
+
+        const samePreacher = await createSermon(app, cookie, {
+          title: 'PúblicoE2EFiltroSerie B',
+          slug: 'public-e2e-filter-series-b',
+          preacherId: person.id,
+          sermonDate: '2032-01-02',
+        });
+        await publish(app, cookie, String(samePreacher.id));
+
+        const sameTopic = await createSermon(app, cookie, {
+          title: 'PúblicoE2EFiltroSerie C',
+          slug: 'public-e2e-filter-series-c',
+          preacherId: person.id,
+          topicIds: [topic.id],
+          sermonDate: '2032-01-01',
+        });
+        await publish(app, cookie, String(sameTopic.id));
+
+        const slugsOf = (body: string): string[] =>
+          JSON.parse(body).data.map((sermon: { slug: string }) => sermon.slug);
+
+        const bySeriesSlug = await getPublic(
+          app,
+          `${PUBLIC_SERMONS}?series=${String(series.slug)}&limit=10`,
+        );
+        assert.equal(bySeriesSlug.statusCode, 200, bySeriesSlug.body);
+        assert.deepEqual(slugsOf(bySeriesSlug.body), ['public-e2e-filter-series-a']);
+
+        const bySeriesId = await getPublic(
+          app,
+          `${PUBLIC_SERMONS}?series=${String(series.id)}&limit=10`,
+        );
+        assert.equal(bySeriesId.statusCode, 200, bySeriesId.body);
+        assert.deepEqual(slugsOf(bySeriesId.body), ['public-e2e-filter-series-a']);
+
+        const byTopicSlug = await getPublic(
+          app,
+          `${PUBLIC_SERMONS}?topic=${String(topic.slug)}&limit=10`,
+        );
+        assert.equal(byTopicSlug.statusCode, 200, byTopicSlug.body);
+        assert.deepEqual(slugsOf(byTopicSlug.body), [
+          'public-e2e-filter-series-a',
+          'public-e2e-filter-series-c',
+        ]);
+
+        const filtersRes = await getPublic(app, `${PUBLIC_SERMONS}/filters`);
+        assert.equal(filtersRes.statusCode, 200, filtersRes.body);
+        const filterData = filtersRes.json<{
+          data: {
+            preachers: Array<{ value: string; label: string }>;
+            series: Array<{ value: string; label: string }>;
+            topics: Array<{ value: string; label: string }>;
+          };
+        }>().data;
+        assert.ok(
+          filterData.preachers.some(
+            (option) => option.label === 'Public E2E Relacion Predicador',
+          ),
+        );
+        assert.ok(
+          filterData.series.some(
+            (option) => option.value === String(series.slug),
+          ),
+        );
+        assert.ok(
+          filterData.topics.some(
+            (option) => option.value === String(topic.slug),
+          ),
+        );
+
+        const detail = await getPublic(
+          app,
+          `${PUBLIC_SERMONS}/public-e2e-filter-series-b`,
+        );
+        assert.equal(detail.statusCode, 200, detail.body);
+        const relatedSlugs = (
+          detail.json<JsonEnvelope>().data.related as Array<{ slug: string }>
+        ).map((sermon) => sermon.slug);
+        assert.ok(relatedSlugs.includes('public-e2e-filter-series-a'));
+        assert.ok(relatedSlugs.includes('public-e2e-filter-series-c'));
+        assert.ok(!relatedSlugs.includes('public-e2e-filter-series-b'));
+      } finally {
+        await app.close();
+      }
+    });
+
+    test('search ignores accents and case across title, description and preacher', async () => {
+      const app = makeApp();
+      try {
+        const cookie = await login(app, ADMIN_EMAIL);
+        const person = await createPerson(app, cookie, {
+          firstName: 'José',
+          lastName: 'Díaz',
+        });
+        const created = await createSermon(app, cookie, {
+          title: 'La oración que transforma',
+          slug: 'public-e2e-accent-search',
+          description: 'Una enseñanza sobre la fe y la comunión.',
+          preacherId: person.id,
+          sermonDate: '2033-02-01',
+        });
+        await publish(app, cookie, String(created.id));
+
+        for (const query of [
+          'diaz',
+          'DIAZ',
+          'Díaz',
+          'oracion',
+          'ORACIÓN',
+          'comunion',
+        ]) {
+          const res = await getPublic(
+            app,
+            `${PUBLIC_SERMONS}?search=${encodeURIComponent(query)}&limit=100`,
+          );
+          assert.equal(res.statusCode, 200, `${query}: ${res.body}`);
+          const slugs = res
+            .json<{ data: Array<{ slug: string }> }>()
+            .data.map((sermon) => sermon.slug);
+          assert.ok(
+            slugs.includes('public-e2e-accent-search'),
+            `search "${query}" finds the sermon`,
+          );
         }
       } finally {
         await app.close();

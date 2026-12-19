@@ -15,12 +15,17 @@ import type {
   ListResponse,
   PublicSermonDetailDto,
   PublicSermonDto,
+  PublicSermonFiltersDto,
   PublicSermonListQuery,
 } from '@shared/cms';
 import type { ServerConfig } from '../../config';
 import type { MediaStorage } from '../../media/storage';
 import { cmsErrorEnvelope, isCmsError } from '../errors';
-import { getPublicSermonBySlug, listPublicSermons } from './public-service';
+import {
+  getPublicSermonBySlug,
+  getPublicSermonFilters,
+  listPublicSermons,
+} from './public-service';
 
 interface SlugParams {
   slug: string;
@@ -39,6 +44,22 @@ export function registerPublicSermonRoutes(
       try {
         const { data, meta } = await listPublicSermons(request.query, options);
         reply.send({ data, meta } satisfies ListResponse<PublicSermonDto>);
+      } catch (error) {
+        if (isCmsError(error)) {
+          reply.code(error.statusCode).send(cmsErrorEnvelope(error));
+          return;
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.get(
+    '/api/v1/sermons/filters',
+    async (_request, reply) => {
+      try {
+        const filters = await getPublicSermonFilters();
+        reply.send({ data: filters } satisfies { data: PublicSermonFiltersDto });
       } catch (error) {
         if (isCmsError(error)) {
           reply.code(error.statusCode).send(cmsErrorEnvelope(error));

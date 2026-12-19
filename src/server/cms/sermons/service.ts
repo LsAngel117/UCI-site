@@ -94,6 +94,7 @@ function toSermonContent(
 function buildSnapshot(sermon: Sermon): SermonSnapshot {
   return {
     title: sermon.title,
+    subtitle: sermon.subtitle,
     slug: sermon.slug,
     description: sermon.description,
     scriptureReference: sermon.scriptureReference,
@@ -140,6 +141,7 @@ function snapshotToData(snapshot: unknown): Prisma.SermonUncheckedUpdateInput {
   };
   // Phase 5A fields are optional in the snapshot type: a revision stored before
   // the sermon domain landed must leave those columns untouched on restore.
+  if (snapshot.subtitle !== undefined) data.subtitle = snapshot.subtitle ?? null;
   if (snapshot.preacherId !== undefined) data.preacherId = snapshot.preacherId;
   if (snapshot.seriesId !== undefined) data.seriesId = snapshot.seriesId;
   if (snapshot.coverMediaId !== undefined) data.coverMediaId = snapshot.coverMediaId;
@@ -325,6 +327,7 @@ function toSermonDto(
     id: sermon.id,
     slug: sermon.slug,
     title: sermon.title,
+    subtitle: sermon.subtitle,
     description: sermon.description,
     scriptureReference: sermon.scriptureReference,
     scriptureText: sermon.scriptureText,
@@ -441,6 +444,7 @@ function assertNoDirectStatus(value: unknown): void {
 /** Scalar content columns shared by create and update. */
 interface SermonContentData {
   title?: string;
+  subtitle?: string | null;
   description?: string | null;
   scriptureReference?: string | null;
   scriptureText?: string | null;
@@ -480,6 +484,7 @@ function parseContent(
 /** Build the content columns from any provided editorial fields. */
 function contentData(input: {
   title?: unknown;
+  subtitle?: unknown;
   description?: unknown;
   scriptureReference?: unknown;
   scriptureText?: unknown;
@@ -501,6 +506,9 @@ function contentData(input: {
 }): SermonContentData {
   const data: SermonContentData = {};
   if (input.title !== undefined) data.title = requireTitle(input.title);
+  if (input.subtitle !== undefined) {
+    data.subtitle = optionalString(input.subtitle, 'subtitle');
+  }
   if (input.description !== undefined) {
     data.description = optionalString(input.description, 'description');
   }
@@ -869,6 +877,7 @@ export async function listSermons(
     orGroups.push({
       OR: [
         { title: { contains: search, mode: 'insensitive' } },
+        { subtitle: { contains: search, mode: 'insensitive' } },
         { slug: { contains: search, mode: 'insensitive' } },
         { description: { contains: search, mode: 'insensitive' } },
       ],

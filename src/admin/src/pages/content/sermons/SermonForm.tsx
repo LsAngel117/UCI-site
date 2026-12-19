@@ -380,6 +380,18 @@ export function SermonForm({
             className="field--span-6"
           />
 
+          <TextField
+            id="sermon-subtitle"
+            label="Subtítulo"
+            value={values.subtitle}
+            onChange={(value) => onChange('subtitle', value)}
+            error={errors.subtitle}
+            disabled={disabled}
+            className="field--span-6"
+            placeholder="Opcional"
+            hint="Opcional. Se muestra debajo del título en el sitio público."
+          />
+
           <div className="field field--span-6">
             <label className="field__label" htmlFor="sermon-slug">
               Slug

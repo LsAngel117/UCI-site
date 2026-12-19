@@ -43,6 +43,8 @@ const PEOPLE = '/api/v1/admin/people';
 const SERIES = '/api/v1/admin/series';
 const TOPICS = '/api/v1/admin/topics';
 const LOGIN_URL = '/api/v1/auth/login';
+/** Unique suffix so test content never collides with real CMS rows. */
+const RUN = randomUUID().slice(0, 8).toLowerCase();
 
 const userIds: string[] = [];
 const mediaAssetIds: string[] = [];
@@ -271,11 +273,11 @@ describe(
           role: 'Pastor',
         });
         const series = await createSeries(app, cookie, {
-          name: 'Romanos',
+          name: `Romanos ${RUN}`,
           startDate: '2026-01-05',
         });
-        const faith = await createTopic(app, cookie, { name: 'Fe' });
-        const prayer = await createTopic(app, cookie, { name: 'Oración' });
+        const faith = await createTopic(app, cookie, { name: `Fe ${RUN}` });
+        const prayer = await createTopic(app, cookie, { name: `Oración ${RUN}` });
         const coverId = await createMediaAsset(admin.id);
 
         const created = await createSermon(app, cookie, {
@@ -302,10 +304,13 @@ describe(
         assert.equal(created.preacherId, person.id);
         assert.equal((created.preacher as Record<string, unknown>).displayName, 'Juan Pérez');
         assert.equal(created.seriesId, series.id);
-        assert.equal((created.series as Record<string, unknown>).slug, 'romanos');
+        assert.equal(
+          (created.series as Record<string, unknown>).slug,
+          `romanos-${RUN}`,
+        );
         assert.deepEqual(
           (created.topics as Array<{ name: string }>).map((topic) => topic.name).sort(),
-          ['Fe', 'Oración'],
+          [`Fe ${RUN}`, `Oración ${RUN}`],
         );
         assert.equal(created.coverMediaId, coverId);
         assert.equal(created.videoProvider, 'YOUTUBE');
@@ -350,6 +355,54 @@ describe(
         assert.equal(
           blockedDelete.json<{ error: { code: string } }>().error.code,
           'MEDIA_REFERENCED',
+        );
+      } finally {
+        await app.close();
+      }
+    });
+
+    test('subtitle is stored, returned and can be edited or cleared', async () => {
+      const app = makeApp();
+      try {
+        const cookie = await login(app, ADMIN_EMAIL);
+        const created = await createSermon(app, cookie, {
+          title: 'Sermón con subtítulo',
+          subtitle: 'Una esperanza firme',
+        });
+        const id = String(created.id);
+        assert.equal(created.subtitle, 'Una esperanza firme');
+
+        const patched = await app.inject({
+          method: 'PATCH',
+          url: `${BASE}/${id}`,
+          ...authed(cookie, { payload: { version: 1, subtitle: 'Subtítulo editado' } }),
+        });
+        assert.equal(patched.statusCode, 200, patched.body);
+        assert.equal(
+          patched.json<{ data: { subtitle: string | null } }>().data.subtitle,
+          'Subtítulo editado',
+        );
+
+        const fetched = await app.inject({
+          method: 'GET',
+          url: `${BASE}/${id}`,
+          ...authed(cookie),
+        });
+        assert.equal(fetched.statusCode, 200, fetched.body);
+        assert.equal(
+          fetched.json<{ data: { subtitle: string | null } }>().data.subtitle,
+          'Subtítulo editado',
+        );
+
+        const cleared = await app.inject({
+          method: 'PATCH',
+          url: `${BASE}/${id}`,
+          ...authed(cookie, { payload: { version: 2, subtitle: null } }),
+        });
+        assert.equal(cleared.statusCode, 200, cleared.body);
+        assert.equal(
+          cleared.json<{ data: { subtitle: string | null } }>().data.subtitle,
+          null,
         );
       } finally {
         await app.close();
@@ -451,8 +504,8 @@ describe(
       const app = makeApp();
       try {
         const cookie = await login(app, ADMIN_EMAIL);
-        const first = await createTopic(app, cookie, { name: 'Adoración' });
-        const second = await createTopic(app, cookie, { name: 'Propósito' });
+        const first = await createTopic(app, cookie, { name: `Adoración ${RUN}` });
+        const second = await createTopic(app, cookie, { name: `Propósito ${RUN}` });
         const created = await createSermon(app, cookie, {
           title: 'Temas dinámicos',
           topicIds: [first.id],
@@ -478,16 +531,21 @@ describe(
         assert.equal(anonymous.statusCode, 401);
 
         const editorCookie = await login(app, EDITOR_EMAIL);
-        const topic = await createTopic(app, editorCookie, { name: 'Familia' });
-        assert.equal(topic.slug, 'familia');
+        const topic = await createTopic(app, editorCookie, {
+          name: `Familia ${RUN}`,
+        });
+        assert.equal(topic.slug, `familia-${RUN}`);
 
         const renamed = await app.inject({
           method: 'PATCH',
           url: `${TOPICS}/${String(topic.id)}`,
-          ...authed(editorCookie, { payload: { name: 'Familia cristiana' } }),
+          ...authed(editorCookie, { payload: { name: `Familia cristiana ${RUN}` } }),
         });
         assert.equal(renamed.statusCode, 200, renamed.body);
-        assert.equal(renamed.json<{ data: { name: string } }>().data.name, 'Familia cristiana');
+        assert.equal(
+          renamed.json<{ data: { name: string } }>().data.name,
+          `Familia cristiana ${RUN}`,
+        );
 
         const adminCookie = await login(app, ADMIN_EMAIL);
         const list = await app.inject({
@@ -500,11 +558,16 @@ describe(
         assert.ok(listed.data.some((row) => row.id === topic.id));
 
         // A duplicate explicit slug is a 409, like sermons.
-        await createTopic(app, adminCookie, { name: 'Obediencia', slug: 'slug-dup-topic' });
+        await createTopic(app, adminCookie, {
+          name: `Obediencia ${RUN}`,
+          slug: `slug-dup-${RUN}`,
+        });
         const duplicate = await app.inject({
           method: 'POST',
           url: TOPICS,
-          ...authed(adminCookie, { payload: { name: 'Otra', slug: 'slug-dup-topic' } }),
+          ...authed(adminCookie, {
+            payload: { name: `Otra ${RUN}`, slug: `slug-dup-${RUN}` },
+          }),
         });
         assert.equal(duplicate.statusCode, 409, duplicate.body);
         assert.equal(
@@ -512,8 +575,10 @@ describe(
           'SLUG_TAKEN',
         );
 
-        const series = await createSeries(app, adminCookie, { name: 'Salmos' });
-        assert.equal(series.slug, 'salmos');
+        const series = await createSeries(app, adminCookie, {
+          name: `Salmos ${RUN}`,
+        });
+        assert.equal(series.slug, `salmos-${RUN}`);
         const person = await createPerson(app, adminCookie, {
           firstName: 'Ana',
           lastName: 'Gómez',
@@ -669,7 +734,7 @@ describe(
       try {
         const cookie = await login(app, ADMIN_EMAIL);
         const series = await createSeries(app, cookie, {
-          name: 'Filtro Serie Admin',
+          name: `Filtro Serie Admin ${RUN}`,
         });
         const inSeries = await createSermon(app, cookie, {
           title: 'Sermón de la serie filtrada',
@@ -700,8 +765,12 @@ describe(
       const app = makeApp();
       try {
         const cookie = await login(app, ADMIN_EMAIL);
-        const first = await createTopic(app, cookie, { name: 'Dedup Tema Único' });
-        const second = await createTopic(app, cookie, { name: 'dedup tema unico' });
+        const first = await createTopic(app, cookie, {
+          name: `Dedup Tema Único ${RUN}`,
+        });
+        const second = await createTopic(app, cookie, {
+          name: `dedup tema unico ${RUN}`,
+        });
         assert.equal(second.id, first.id, 'the existing topic is returned');
         assert.equal(second.slug, first.slug);
         assert.equal(
@@ -710,7 +779,9 @@ describe(
           'no suffixed duplicate row is created',
         );
 
-        const distinct = await createTopic(app, cookie, { name: 'Dedup Tema Distinto' });
+        const distinct = await createTopic(app, cookie, {
+          name: `Dedup Tema Distinto ${RUN}`,
+        });
         assert.notEqual(
           distinct.id,
           first.id,

@@ -36,6 +36,7 @@ const sermon: PublicSermonDto = {
   id: 'sermon-1',
   slug: 'la-fe-que-obra',
   title: 'La fe que obra',
+  subtitle: 'Una fe que se demuestra con obras',
   description: 'Un mensaje sobre una fe activa.',
   scriptureReference: 'Santiago 2:14-26',
   scriptureText: 'La fe sin obras es muerta.',

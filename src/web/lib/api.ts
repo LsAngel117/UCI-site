@@ -28,6 +28,7 @@ import type {
   PublicPageListQuery,
   PublicSermonDetailDto,
   PublicSermonDto,
+  PublicSermonFiltersDto,
   PublicSermonListQuery,
   PublicStoryDetailDto,
   PublicStoryDto,
@@ -291,6 +292,15 @@ export async function getSermons(
   const path = '/api/v1/sermons';
   const body = await apiFetch<unknown>(path, { ...options, params });
   return assertListResponse<PublicSermonDto>(body, path);
+}
+
+/** `GET /api/v1/sermons/filters` — archive filter options (published only). */
+export async function getSermonFilters(
+  options: ApiRequestOptions = {},
+): Promise<PublicSermonFiltersDto> {
+  const path = '/api/v1/sermons/filters';
+  const body = await apiFetch<unknown>(path, options);
+  return assertDataResponse<PublicSermonFiltersDto>(body, path);
 }
 
 /** `GET /api/v1/sermons/:slug` (docs/08 §11.2). `null` when not found. */
